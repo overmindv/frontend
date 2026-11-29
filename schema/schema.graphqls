@@ -117,7 +117,7 @@ enum ITTaskStatus { draft published archived }
 enum ITTaskType { single_choice multiple_choice programming }
 enum ITTaskDifficulty { easy medium hard }
 enum ITSubmissionVerdict { accepted wrong_answer }
-enum ITProgrammingLanguage { python go }
+enum ITProgrammingLanguage { python go sqlite }
 enum ITCodeRunMode { samples graded }
 enum ITCodeSubmissionStatus { queued completed }
 enum ITExecutionVerdict { accepted wrong_answer compilation_error runtime_error time_limit_exceeded memory_limit_exceeded output_limit_exceeded checker_error infrastructure_error cancelled }
@@ -205,7 +205,9 @@ input TaskCandidateReviewInput { expectedRevision: Int!, topicId: ID, title: Str
 
 # Problem list — именованный набор задач, собранных из внешнего /problem-list/.
 type ProblemListMember { taskId: ID!, title: String!, difficulty: ITTaskDifficulty!, status: ITTaskStatus! }
-type ProblemList { id: ID!, name: String!, sourceId: String!, sourceUrl: String!, memberCount: Int!, pendingCandidates: Int!, createdAt: String!, updatedAt: String!, members: [ProblemListMember!]! }
+# truncated — источник собрал список частично.
+# pendingCandidates для обычного пользователя равен 0: tasks не раскрывает очередь модерации.
+type ProblemList { id: ID!, name: String!, sourceId: String!, sourceUrl: String!, truncated: Boolean!, memberCount: Int!, pendingCandidates: Int!, createdAt: String!, updatedAt: String!, members: [ProblemListMember!]! }
 type ProblemListPage { items: [ProblemList!]!, limit: Int!, offset: Int! }
 
 enum TaskCollectionJobStatus { queued running succeeded partial failed }
@@ -237,6 +239,79 @@ input LoginInput {
   refreshSession: Boolean = false
   email: String!
   password: String!
+}
+
+# Назначение письма восстановления доступа.
+enum AccountRecoveryPurpose {
+  reset
+  verify
+}
+
+# Состояние запроса экспорта/удаления. Значения задаёт Users.
+type PrivacyRequest {
+  id: ID!
+  kind: String!
+  state: String!
+  publication: String
+  createdAt: String!
+  expiresAt: String!
+  owners: [PrivacyOwnerStatus!]!
+}
+
+type PrivacyOwnerStatus {
+  owner: String!
+  state: String!
+  errorCode: String
+}
+
+# Receipt подтверждает владение запросом: не логируется и не попадает в URL.
+type PrivacyRequestStart {
+  request: PrivacyRequest!
+  receipt: String!
+}
+
+type AccountExportProfile {
+  id: ID!
+  email: String!
+  username: String!
+  firstName: String!
+  lastName: String!
+  birthDate: String
+  phone: String
+  avatarFileId: ID
+  timezone: String!
+  locale: String!
+  publicName: Boolean!
+  leaderboardVisible: Boolean!
+  createdAt: String!
+}
+
+type AccountExportRecord {
+  userId: ID!
+  id: ID!
+  kind: String!
+  occurredAt: String!
+  resourceId: ID
+  title: String
+  text: String
+  result: String
+}
+
+type AccountExportPage {
+  userId: ID!
+  watermark: String!
+  nextCursor: String
+  records: [AccountExportRecord!]!
+}
+
+type AccountExportService {
+  owner: String!
+  pages: [AccountExportPage!]!
+}
+
+type AccountExport {
+  profile: AccountExportProfile!
+  services: [AccountExportService!]!
 }
 
 input UpdateUserInput {
@@ -406,6 +481,7 @@ type MaterialChangeProposal {
   createdAt: String!
   closedAt: String
   baseOutdated: Boolean!
+  initialPublication: Boolean!
   mergedRevisionId: ID
 }
 type MaterialChangeRevision {
@@ -524,6 +600,13 @@ type Query {
   materialReviewThreads(proposalId: ID!, limit: Int! = 20, afterId: ID): MaterialReviewThreadPage
   materialReviewReplies(proposalId: ID!, threadId: ID!, limit: Int! = 20, afterId: ID): MaterialReviewReplyPage
   materialModeration(id: ID!): MaterialModerationState
+  learnerGoalTemplates: [LearnerGoalTemplate!]!
+  learnerProfile: LearnerProfile!
+  learnerGoals: [LearnerGoal!]!
+  learnerGoal(id: ID!): LearnerGoal!
+  learnerDiagnostic(goalId: ID!): LearnerDiagnosticSession!
+  currentLearningPlan(goalId: ID!): LearnerStudyPlan!
+  learningPlanExplanation(goalId: ID!, planVersion: Int!): LearnerStudyPlanExplanation!
   myLearningPlans: [SavedLearningPlan!]!
   savedLearningPlan(id: ID!): SavedLearningPlan!
   learningPlan(goal: String!, minutes: Int!, sessionCount: Int!): LearningPlan!
@@ -570,12 +653,16 @@ type Query {
   myMediaFiles(filter: MediaFileFilter, pagination: PaginationInput): MediaFileConnection!
   mediaDownloadUrl(fileId: ID!, variant: String = "original"): MediaDownload!
   feed(pagination: PaginationInput): FeedConnection!
+  # Статус запроса по receipt доступен без активной сессии; артефакт — только владельцу.
+  privacyRequest(id: ID!, receipt: String!): PrivacyRequest!
+  accountExport(id: ID!): AccountExport!
 }
 
 type Mutation {
   refreshSession: String
   createMaterialDraft(input: CreateMaterialDraftInput!): Material
   saveMaterialDraft(input: SaveMaterialDraftInput!): MaterialRevision
+  submitMaterialPublication(id: ID!, expectedRevisionId: ID!): MaterialChangeProposal
   openMaterialChange(input: OpenMaterialChangeInput!): MaterialChangeProposal
   appendMaterialChange(input: AppendMaterialChangeInput!): MaterialChangeProposal
   closeMaterialChange(proposalId: ID!): MaterialChangeProposal
@@ -587,6 +674,18 @@ type Mutation {
   createMaterialReviewThread(input: CreateMaterialReviewThreadInput!): MaterialReviewThread
   replyToMaterialReviewThread(proposalId: ID!, threadId: ID!, body: String!): MaterialReviewReply
   setMaterialReviewThreadResolved(proposalId: ID!, threadId: ID!, resolved: Boolean!): MaterialReviewThread
+  saveLearnerProfile(input: LearnerAvailabilityInput!, expectedVersion: Int!, requestId: ID!): LearnerProfile!
+  createLearnerGoal(input: LearnerGoalInput!, requestId: ID!): LearnerGoal!
+  updateLearnerGoal(id: ID!, input: LearnerGoalInput!, expectedVersion: Int!, requestId: ID!): LearnerGoal!
+  deleteLearnerGoal(id: ID!, expectedVersion: Int!, requestId: ID!): Boolean!
+  startLearnerDiagnostic(goalId: ID!, goalVersion: Int!, budgetMinutes: Int! = 0): LearnerDiagnosticSession!
+  skipLearnerDiagnostic(goalId: ID!, goalVersion: Int!): LearnerDiagnosticSession!
+  finalizeLearnerDiagnostic(goalId: ID!, goalVersion: Int!, sessionId: ID!, allowPartial: Boolean! = false): LearnerDiagnosticSession!
+  generateLearningPlan(goalId: ID!, goalVersion: Int!, availabilityVersion: Int!, planVersion: Int!, requestId: ID!): LearnerStudyPlan!
+  submitLearningPlanFeedback(goalId: ID!, input: LearnerStudyPlanFeedbackInput!, requestId: ID!): LearnerStudyPlanFeedbackReceipt!
+  startLearningPlanStep(goalId: ID!, planVersion: Int!, ordinal: Int!): LearnerStudyPlan!
+  completeLearningPlanStepActivity(goalId: ID!, planVersion: Int!, ordinal: Int!): LearnerStudyPlan!
+  recordLearningPlanStepAssessment(goalId: ID!, planVersion: Int!, ordinal: Int!): LearnerStudyPlan!
   saveLearningPlan(goal: String!, minutes: Int!, sessionCount: Int!, requestId: ID!): SavedLearningPlan!
   removeLearningPlanTask(id: ID!, revision: Int!, taskId: ID!): SavedLearningPlan!
   updateLearningMaterial(id: ID!, revision: Int!, materialId: ID!, status: MaterialProgress!): SavedLearningPlan!
@@ -600,6 +699,15 @@ type Mutation {
   register(input: RegisterInput!): AuthPayload!
   login(input: LoginInput!): AuthPayload!
   logout: Boolean!
+  # Восстановление доступа не требует активной сессии и не раскрывает существование email.
+  requestAccountRecovery(email: String!, purpose: AccountRecoveryPurpose = reset): Boolean!
+  resetAccountPassword(token: String!, password: String!): Boolean!
+  verifyAccountEmail(token: String!): Boolean!
+  # Экспорт и удаление требуют активной сессии и текущего пароля.
+  requestAccountExport(password: String!): PrivacyRequestStart!
+  requestAccountDeletion(password: String!): PrivacyRequestStart!
+  # Подтверждение одноразовым receipt из ответа request-операции.
+  confirmPrivacyRequest(id: ID!, receipt: String!): PrivacyRequest!
   updateUser(id: ID!, input: UpdateUserInput!): User!
   setMyAvatar(fileId: ID): User!
   deleteUser(id: ID!): Boolean!
@@ -754,4 +862,317 @@ type SavedLearningPlan {
  materials: [SavedLearningMaterial!]!
  tasks: [SavedLearningTask!]!
  progressAvailable: Boolean!
+}
+
+type LearnerGoalTemplate {
+  version: String!
+  title: String!
+  suggestsDeadline: Boolean!
+}
+
+input LearnerAvailabilityInput {
+  weeklyMinutes: Int!
+  timezone: String!
+}
+
+type LearnerAvailability {
+  weeklyMinutes: Int!
+  timezone: String!
+  version: Int!
+  updatedAt: String!
+}
+
+type LearnerProfile { availability: LearnerAvailability }
+
+input LearnerSelfAssessmentInput {
+  topicId: ID!
+  level: String!
+}
+
+input LearnerGoalInput {
+  title: String!
+  templateVersion: String
+  targetTopics: [ID!]!
+  deadline: String
+  weeklyMinutes: Int!
+  active: Boolean!
+  languages: [String!]!
+  formats: [String!]!
+  selfAssessments: [LearnerSelfAssessmentInput!]!
+}
+
+type LearnerSelfAssessment {
+  topicId: ID!
+  level: String!
+}
+
+type LearnerTopicSkill {
+  topicId: ID!
+  state: String!
+}
+
+type LearnerGoal {
+  id: ID!
+  title: String!
+  templateVersion: String!
+  targetTopics: [ID!]!
+  deadline: String!
+  weeklyMinutes: Int!
+  active: Boolean!
+  languages: [String!]!
+  formats: [String!]!
+  selfAssessments: [LearnerSelfAssessment!]!
+  timezone: String!
+  version: Int!
+  createdAt: String!
+  updatedAt: String!
+  skills: [LearnerTopicSkill!]!
+  feasibility: String!
+  feasibilityReason: String!
+}
+
+type LearnerDiagnosticTask {
+  taskId: ID!
+  taskVersionId: ID!
+  topicId: ID!
+  estimatedMinutes: Int!
+}
+
+type LearnerDiagnosticStopRule {
+  policyVersion: String!
+  maxTasks: Int!
+  budgetMinutes: Int!
+}
+
+type LearnerDiagnosticTopicCoverage {
+  topicId: ID!
+  assigned: Int!
+  assessed: Int!
+  observation: String!
+  uncertainty: String!
+}
+
+type LearnerDiagnosticOutcome {
+  taskId: ID!
+  taskVersionId: ID!
+  topicId: ID!
+  submissionId: ID!
+  eventId: ID!
+  correctionVersion: Int!
+  verdict: String!
+  gradedAt: String!
+}
+
+type LearnerDiagnosticReport {
+  assigned: Int!
+  assessed: Int!
+  topics: [LearnerDiagnosticTopicCoverage!]!
+  outcomes: [LearnerDiagnosticOutcome!]!
+}
+
+type LearnerDiagnosticSession {
+  id: ID!
+  goalId: ID!
+  goalVersion: Int!
+  status: String!
+  baseline: String!
+  tasks: [LearnerDiagnosticTask!]!
+  estimatedMinutes: Int!
+  stopRule: LearnerDiagnosticStopRule!
+  startedAt: String!
+  expiresAt: String!
+  skippedAt: String
+  finalizedAt: String
+  report: LearnerDiagnosticReport
+}
+
+type LearnerStudyPlanFactors {
+  gap: Int!
+  difficulty: Int!
+  duration: Int!
+  variety: Int!
+  dueReview: Int!
+}
+
+type LearnerStudyPlanRankingPolicy {
+  version: String!
+  targetBps: Int!
+  unknownGapBps: Int!
+  prerequisiteMinBps: Int!
+  mediumDifficultyBps: Int!
+  hardDifficultyBps: Int!
+  weights: LearnerStudyPlanFactors!
+}
+
+type LearnerStudyPlanEvidencePolicy {
+  revision: String!
+  algorithm: String!
+  gapMaxBps: Int!
+  demonstratedBps: Int!
+  minWeightedTasks: Int!
+}
+
+type LearnerStudyPlanAssessment {
+  verdict: String!
+  gradedAt: String!
+}
+
+type LearnerStudyPlanItem {
+  kind: String!
+  resourceId: ID!
+  revisionId: ID!
+  topicId: ID!
+  estimatedMinutes: Int!
+  score: Int!
+  components: LearnerStudyPlanFactors!
+  stage: String!
+  requiresChecks: [ID!]!
+  superseded: Boolean!
+  ordinal: Int!
+  activityStartedAt: String
+  activityCompletedAt: String
+  assessment: LearnerStudyPlanAssessment
+  skipped: Boolean!
+}
+
+type LearnerStudyPlanWeek {
+  from: String!
+  through: String!
+  capacityMinutes: Int!
+  plannedMinutes: Int!
+  items: [LearnerStudyPlanItem!]!
+}
+
+type LearnerStudyPlanUnmetOutcome {
+  topicId: ID!
+  stage: String!
+  reason: String!
+  blockedBy: [ID!]!
+}
+
+type LearnerStudyPlanSuggestion {
+  kind: String!
+  topicIds: [ID!]!
+  deadline: String!
+}
+
+type LearnerStudyPlanGuidance {
+  basis: String!
+  templateVersion: String!
+  verifiedTopics: Int!
+  recommendDiagnostic: Boolean!
+}
+
+type LearnerStudyPlanFreshness {
+  status: String!
+  checkedAt: String
+  entitiesSyncedAt: String
+  tasksSyncedAt: String
+  contentSyncedAt: String
+}
+
+type LearnerStudyPlan {
+  goalId: ID!
+  version: Int!
+  goalVersion: Int!
+  availabilityVersion: Int!
+  targetTopics: [ID!]!
+  plannerVersion: String!
+  rankingAlgorithm: String!
+  rankingPolicy: LearnerStudyPlanRankingPolicy!
+  evidenceWatermark: String!
+  evidencePolicy: LearnerStudyPlanEvidencePolicy!
+  createdAt: String!
+  timezone: String!
+  weeklyMinutes: Int!
+  horizonLimited: Boolean!
+  weeks: [LearnerStudyPlanWeek!]!
+  unmetOutcomes: [LearnerStudyPlanUnmetOutcome!]!
+  coverageGaps: [LearnerStudyPlanUnmetOutcome!]!
+  guidance: LearnerStudyPlanGuidance
+  suggestions: [LearnerStudyPlanSuggestion!]!
+  current: Boolean!
+  stale: Boolean!
+  freshness: LearnerStudyPlanFreshness
+  pausedAt: String
+  nextStep: Int
+  blockedReason: String
+  goalDemonstrated: Boolean!
+}
+
+enum LearnerStudyPlanFeedbackAction {
+  TOO_EASY
+  TOO_HARD
+  NOT_RELEVANT
+  SKIP
+  PAUSE
+  RESUME
+  SET_BUDGET
+}
+
+input LearnerStudyPlanFeedbackInput {
+  planVersion: Int!
+  action: LearnerStudyPlanFeedbackAction!
+  ordinal: Int
+  weeklyMinutes: Int
+}
+
+type LearnerStudyPlanFeedbackReceipt {
+  requestId: ID!
+  planVersion: Int!
+  action: LearnerStudyPlanFeedbackAction!
+  ordinal: Int
+  weeklyMinutes: Int
+  acceptedAt: String!
+}
+
+type LearnerStudyPlanReason {
+  code: String!
+  topicId: ID
+  minutes: Int
+  message: String!
+}
+
+type LearnerStudyPlanEvidenceRef {
+  watermark: String!
+  policyRevision: String!
+  capturedAt: String!
+}
+
+type LearnerStudyPlanEvidence {
+  topicId: ID!
+  scoreBps: Int
+  sampleCount: Int!
+  lastEvidenceAt: String
+  uncertainty: String!
+  ref: LearnerStudyPlanEvidenceRef
+}
+
+type LearnerStudyPlanAlternative {
+  kind: String!
+  resourceId: ID!
+  revisionId: ID!
+  estimatedMinutes: Int!
+}
+
+type LearnerStudyPlanStepExplanation {
+  ordinal: Int!
+  reasons: [LearnerStudyPlanReason!]!
+  evidence: LearnerStudyPlanEvidence!
+  alternative: LearnerStudyPlanAlternative
+}
+
+type LearnerStudyPlanLimit {
+  topicId: ID!
+  stage: String!
+  code: String!
+  message: String!
+}
+
+type LearnerStudyPlanExplanation {
+  planVersion: Int!
+  stale: Boolean!
+  steps: [LearnerStudyPlanStepExplanation!]!
+  limits: [LearnerStudyPlanLimit!]!
+  freshness: LearnerStudyPlanFreshness
 }

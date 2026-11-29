@@ -21,7 +21,7 @@ export default function MaterialChangeFormPage({ rebase = false }: { rebase?: bo
     variables: { id: changeId, includeSource: true }, skip: !changeId || !isMaterialID(changeId), fetchPolicy: "no-cache",
   });
   const edit = proposal.data?.materialChangeProposal;
-  const editable = !!changeId && edit?.id === changeId && edit.status === "open" && !!userId &&
+  const editable = !!changeId && edit?.id === changeId && edit.status === "open" && !edit.initialPublication && !!userId &&
     edit.authorId === userId && isMaterialID(edit.head.id) && typeof edit.head.source === "string";
   const rebasePublication = useQuery<{ publishedMaterial: PublishedMaterial | null }>(PUBLISHED_MATERIAL_QUERY, {
     variables: { id: edit?.materialId },

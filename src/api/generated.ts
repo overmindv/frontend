@@ -154,7 +154,8 @@ export type ItExecutionVerdict =
 
 export type ItProgrammingLanguage =
   | 'go'
-  | 'python';
+  | 'python'
+  | 'sqlite';
 
 export type ItSubmissionInput = {
   idempotencyKey: string;
@@ -786,7 +787,7 @@ export type MaterialChangeQueryVariables = Exact<{
 }>;
 
 
-export type MaterialChangeQuery = { materialChangeProposal: { id: string, materialId: string, authorId: string, baseRevisionId: string, status: MaterialChangeStatus, baseOutdated: boolean, createdAt: string, head: { id: string, ordinal: number, message: string, createdAt: string, source?: string } } | null };
+export type MaterialChangeQuery = { materialChangeProposal: { id: string, materialId: string, authorId: string, baseRevisionId: string, status: MaterialChangeStatus, baseOutdated: boolean, initialPublication: boolean, createdAt: string, head: { id: string, ordinal: number, message: string, createdAt: string, source?: string } } | null };
 
 export type MaterialChangeHistoryQueryVariables = Exact<{
   id: string;
@@ -861,6 +862,14 @@ export type SaveMaterialDraftMutationVariables = Exact<{
 
 
 export type SaveMaterialDraftMutation = { saveMaterialDraft: { id: string, number: number, format: MaterialFormat, source: string } | null };
+
+export type SubmitMaterialPublicationMutationVariables = Exact<{
+  id: string;
+  expectedRevisionId: string;
+}>;
+
+
+export type SubmitMaterialPublicationMutation = { submitMaterialPublication: { id: string, materialId: string, baseRevisionId: string, status: MaterialChangeStatus, initialPublication: boolean } | null };
 
 export type MaterialTopicSearchQueryVariables = Exact<{
   search: string;

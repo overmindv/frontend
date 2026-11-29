@@ -1,13 +1,16 @@
 import { ApolloError, useApolloClient, useMutation } from "@apollo/client";
-import { Save } from "lucide-react";
+import { GitPullRequest, Save } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  CREATE_MATERIAL_DRAFT_MUTATION, MATERIAL_DRAFT_QUERY, SAVE_MATERIAL_DRAFT_MUTATION,
+  CREATE_MATERIAL_DRAFT_MUTATION, MATERIAL_DRAFT_QUERY, SAVE_MATERIAL_DRAFT_MUTATION, SUBMIT_MATERIAL_PUBLICATION_MUTATION,
   type DraftFields, type DraftRevision, type MaterialDraft, type NewDraftInput, type SaveDraftInput,
 } from "../../../api/materialDrafts";
 import { isMaterialID } from "../../../api/materials";
+import type { SubmitMaterialPublicationMutation, SubmitMaterialPublicationMutationVariables } from "../../../api/generated";
 import { Spinner } from "../../../components/common/Spinner";
+import { changeHref } from "../changes/changeRoutes";
+import { hasReviewError } from "../review/reviewInputs";
 import { DraftAttachments } from "./DraftAttachments";
 import { DraftPhotoText } from "./DraftPhotoText";
 import { DraftTopics } from "./DraftTopics";
@@ -20,12 +23,13 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
   const navigate = useNavigate();
   const client = useApolloClient();
   const slug = useRef("");
-  const saving = useRef(false);
+  const inFlight = useRef(false);
   const [saved, setSaved] = useState(() => material ? draftFields(material) : emptyDraft);
   const [fields, setFields] = useState(saved);
   const [revision, setRevision] = useState(material?.revision ?? null);
   const [created, setCreated] = useState("");
-  const [pending, setPending] = useState(false);
+  const [proposal, setProposal] = useState("");
+  const [pending, setPending] = useState<"save" | "review" | "reload" | null>(null);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -37,13 +41,19 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
   const [saveDraft] = useMutation<{ saveMaterialDraft: DraftRevision | null }, { input: SaveDraftInput }>(
     SAVE_MATERIAL_DRAFT_MUTATION, { fetchPolicy: "no-cache" },
   );
+  const [submitPublication] = useMutation<SubmitMaterialPublicationMutation, SubmitMaterialPublicationMutationVariables>(
+    SUBMIT_MATERIAL_PUBLICATION_MUTATION, { fetchPolicy: "no-cache" },
+  );
   const diff = changes(fields, saved);
-  const busy = pending || uploading;
+  const busy = pending !== null || uploading;
+  const canSubmit = !!material && !!revision && !diff.dirty && !busy && !conflict;
   const pageGuard = useDraftGuard(diff.dirty || busy);
 
   useEffect(() => {
-    if (created && !diff.dirty && !busy) navigate(`/materials/${created}/edit`, { replace: true });
-  }, [created, diff.dirty, busy, navigate]);
+    if (diff.dirty || busy) return;
+    if (proposal) navigate(changeHref(proposal));
+    else if (created) navigate(`/materials/${created}/edit`, { replace: true });
+  }, [proposal, created, diff.dirty, busy, navigate]);
 
   function edit<K extends keyof DraftFields>(field: K, value: DraftFields[K]) {
     setFields((current) => ({ ...current, [field]: value }));
@@ -52,12 +62,12 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving.current || busy || conflict || !diff.dirty) return;
+    if (inFlight.current || busy || conflict || !diff.dirty) return;
     const invalid = draftInputError(fields);
     setError(invalid);
     if (invalid) return;
-    saving.current = true;
-    setPending(true);
+    inFlight.current = true;
+    setPending("save");
     setStatus("");
     try {
       if (fields.source.includes("ovm-photos")) {
@@ -102,14 +112,47 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
       setConflict(stale);
       setError(stale ? "Черновик изменился на сервере. Ваши правки остались в редакторе." : "Не удалось сохранить черновик. Ваши правки остались в редакторе.");
     } finally {
-      saving.current = false;
-      setPending(false);
+      inFlight.current = false;
+      setPending(null);
+    }
+  }
+
+  async function sendForReview() {
+    if (!material || !revision || !canSubmit || inFlight.current) return;
+    if (saved.topicIds.length === 0) {
+      setError("Для ревью нужна тема.");
+      return;
+    }
+    inFlight.current = true;
+    setPending("review");
+    setStatus("");
+    setError("");
+    try {
+      const { data } = await submitPublication({ variables: { id: material.id, expectedRevisionId: revision.id } });
+      const change = data?.submitMaterialPublication;
+      if (!change || !change.initialPublication || !isMaterialID(change.id) || change.materialId !== material.id ||
+        change.baseRevisionId !== revision.id || (change.status !== "open" && change.status !== "merged")) {
+        throw new Error("Invalid publication proposal");
+      }
+      setProposal(change.id);
+    } catch (cause) {
+      if (hasReviewError(cause, "REVISION_CONFLICT")) {
+        setConflict(true);
+        setError("Черновик изменился на сервере. Откройте актуальную ревизию.");
+      } else if (hasReviewError(cause, "ATTACHMENTS_PENDING")) {
+        setError("Вложения еще проверяются. Материал не отправлен на ревью.");
+      } else {
+        setError("Не удалось отправить черновик на ревью.");
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(null);
     }
   }
 
   async function discardAndReload() {
     if (!material || busy) return;
-    setPending(true);
+    setPending("reload");
     try {
       const { data } = await client.query<{ material: MaterialDraft | null }>({
         query: MATERIAL_DRAFT_QUERY, variables: { id: material.id }, fetchPolicy: "no-cache",
@@ -126,7 +169,7 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
     } catch {
       setError("Не удалось загрузить новую версию. Ваши правки остались в редакторе.");
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -136,7 +179,7 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
       {revision && <span className="material-meta">Ревизия {revision.number}</span>}
     </header>
     <form onSubmit={(event) => void save(event)}>
-      <fieldset disabled={pending} className="editor-fields">
+      <fieldset disabled={pending !== null} className="editor-fields">
         <label className="editor-label">Заголовок
           <input value={fields.title} maxLength={256} onChange={(event) => edit("title", event.target.value)} />
         </label>
@@ -168,8 +211,13 @@ export function DraftEditor({ material, authorId }: { material?: MaterialDraft; 
       </fieldset>
       {error && <p className="message message--error" role="alert">{error}</p>}
       <div className="draft-actions">
-        <button className="button button--primary" type="submit" disabled={!diff.dirty || busy || conflict}>
-          <Save size={16} aria-hidden="true" /> {pending ? "Сохраняем" : "Сохранить"}
+        <button className={canSubmit ? "button button--ghost" : "button button--primary"} type="submit"
+          disabled={!diff.dirty || busy || conflict}>
+          <Save size={16} aria-hidden="true" /> {pending === "save" ? "Сохраняем" : "Сохранить"}
+        </button>
+        <button className={canSubmit ? "button button--primary" : "button button--ghost"} type="button"
+          disabled={!canSubmit} onClick={() => void sendForReview()}>
+          <GitPullRequest size={16} aria-hidden="true" /> {pending === "review" ? "Отправляем" : "Отправить на ревью"}
         </button>
         {conflict && <button type="button" className="button button--ghost" disabled={busy} onClick={() => void discardAndReload()}>
           Сбросить правки и загрузить версию
