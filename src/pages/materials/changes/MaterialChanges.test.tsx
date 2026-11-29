@@ -29,7 +29,7 @@ const source = "# Очередь\n";
 const revised = "# Очередь\n\nНовый пример\n";
 
 const change: MaterialChange = {
-  id, materialId, authorId: owner, baseRevisionId, status: "open", createdAt: time, baseOutdated: false,
+  id, materialId, authorId: owner, baseRevisionId, status: "open", createdAt: time, baseOutdated: false, initialPublication: false,
   head: { id: headId, ordinal: 2, createdAt: time, message: "Уточнил пример" },
 };
 
@@ -68,6 +68,15 @@ function show(mocks: MockedResponse[], initial = changeHref(id)) {
 }
 
 describe("material proposals", () => {
+  it("shows the submitted text and sends the first-publication author back to the draft", async () => {
+    const initial: MaterialChange = { ...change, initialPublication: true };
+    show([makeRead(initial), makeAuthor(), makeRead({ ...initial, head: { ...initial.head, source: revised } }, true)]);
+    expect(await screen.findByRole("heading", { name: "Первая публикация" })).toBeInTheDocument();
+    expect(await screen.findByText("Новый пример")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "К черновику" })).toHaveAttribute("href", `/materials/${materialId}/edit`);
+    expect(screen.queryByRole("link", { name: "Новая версия" })).not.toBeInTheDocument();
+  });
+
   it("opens a proposal from the published revision only after changing text", async () => {
     const user = show([
       published,

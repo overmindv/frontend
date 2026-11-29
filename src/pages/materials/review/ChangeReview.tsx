@@ -36,7 +36,9 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
   const [baseConflict, setBaseConflict] = useState(false);
   const [waitingAttachments, setWaitingAttachments] = useState(false);
   const publication = useQuery<{ publishedMaterial: { id: string; authorId: string | null; publishedRevisionId: string | null } | null }>(
-    MATERIAL_REVIEW_PUBLICATION_QUERY, { variables: { id: change.materialId }, skip: !isMaterialID(change.materialId), fetchPolicy: "no-cache" },
+    MATERIAL_REVIEW_PUBLICATION_QUERY, {
+      variables: { id: change.materialId }, skip: change.initialPublication || !isMaterialID(change.materialId), fetchPolicy: "no-cache",
+    },
   );
   const status = useQuery<{ materialReviewStatus: MaterialReviewStatus | null }>(MATERIAL_REVIEW_STATUS_QUERY, {
     variables: { id: change.id, revisionId: revision.id }, fetchPolicy: "no-cache",
@@ -48,8 +50,8 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
   const [merge, merging] = useMutation<{ mergeMaterialChange: { materialId: string; publishedRevisionId: string } | null },
     { id: string; expectedHeadId: string }>(MERGE_MATERIAL_CHANGE_MUTATION, { fetchPolicy: "no-cache" });
   const published = publication.error ? null : publication.data?.publishedMaterial;
-  const owner = !!userId && published?.id === change.materialId && userId === published.authorId;
   const author = !!userId && userId === change.authorId;
+  const owner = change.initialPublication ? author : !!userId && published?.id === change.materialId && userId === published.authorId;
   const review = !status.error && status.data?.materialReviewStatus?.revisionId === revision.id ? status.data.materialReviewStatus : null;
   const open = proposalStatus === "open" && !merged;
   const current = review?.current === true && revision.id === change.head.id;
@@ -88,7 +90,10 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
     try {
       const { data } = await merge({ variables: { id: change.id, expectedHeadId: change.head.id } });
       const result = data?.mergeMaterialChange;
-      if (result?.materialId !== change.materialId || !isMaterialID(result.publishedRevisionId)) throw new Error("Invalid merge response");
+      if (result?.materialId !== change.materialId || !isMaterialID(result.publishedRevisionId) ||
+        (change.initialPublication && result.publishedRevisionId !== change.baseRevisionId)) {
+        throw new Error("Invalid merge response");
+      }
       setMerged(true);
       setWaitingAttachments(false);
       setConfirmed(false);
@@ -103,7 +108,8 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
       setWaitingAttachments(false);
       if (hasReviewError(error, "MERGE_CONFLICT")) {
         setBaseConflict(true);
-        setProblem("Опубликованная версия изменилась. Перед принятием нужно обновить основу.");
+        setProblem(change.initialPublication ? "Черновик изменился после ревью." :
+          "Опубликованная версия изменилась. Перед принятием нужно обновить основу.");
       } else if (hasReviewError(error, "REVISION_CONFLICT")) {
         setProblem("В предложении появилась новая версия. Проверьте ее перед принятием.");
       } else if (hasReviewError(error, "UNRESOLVED_REVIEW_THREADS")) {
@@ -156,12 +162,13 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
           </div>}
         </>}
       {open && needsRebase && <div className="review-actions">
-        <p>Основа предложения устарела.</p>
-        {author && <Link className="button button--ghost" to={`${changeHref(change.id)}/rebase`}>Обновить основу</Link>}
+        <p>{change.initialPublication ? "Ревизия черновика устарела." : "Основа предложения устарела."}</p>
+        {author && !change.initialPublication &&
+          <Link className="button button--ghost" to={`${changeHref(change.id)}/rebase`}>Обновить основу</Link>}
       </div>}
       {mayMerge && <div className="review-actions">
         {!confirmed ? <button type="button" className="button button--primary" onClick={() => setConfirmed(true)}>
-          <GitMerge size={16} aria-hidden="true" /> Принять правку
+          <GitMerge size={16} aria-hidden="true" /> {change.initialPublication ? "Опубликовать" : "Принять правку"}
         </button> : <>
           <strong>Опубликовать эту версию материала?</strong>
           <button type="button" className="button button--primary" disabled={merging.loading} onClick={() => void accept()}>
@@ -173,7 +180,9 @@ export default function ChangeReview({ change, proposalStatus, revision, refresh
           }}>Отмена</button>
         </>}
       </div>}
-      {merged && <p role="status">Правка опубликована. <Link to={`/materials/${change.materialId}`}>Открыть материал</Link></p>}
+      {merged && <p role="status">{change.initialPublication ? "Материал опубликован." : "Правка опубликована."}{" "}
+        <Link to={`/materials/${change.materialId}`}>Открыть материал</Link>
+      </p>}
       {problem && <p className="message message--error" role="alert">{problem}</p>}
     </section>
     <ReviewThreads id={change.id} revision={revision} actorId={userId}

@@ -18,7 +18,10 @@ const idFor = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "
 const actor = idFor(11), author = idFor(12), owner = idFor(13), id = idFor(14), materialId = idFor(15), base = idFor(16);
 const headId = idFor(17), oldId = idFor(18), time = "2026-11-18T10:00:00Z";
 const head = { id: headId, ordinal: 2, message: "", createdAt: time };
-const change: MaterialChange = { id, materialId, authorId: author, baseRevisionId: base, status: "open", baseOutdated: false, createdAt: time, head };
+const change: MaterialChange = {
+  id, materialId, authorId: author, baseRevisionId: base, status: "open", initialPublication: false,
+  baseOutdated: false, createdAt: time, head,
+};
 const pending: MaterialReviewStatus = {
   revisionId: headId, current: true, outcome: "pending", waitReason: null,
   assignments: [{ reviewerId: actor, slot: 1 }], decisions: [],
@@ -59,6 +62,29 @@ function show(mocks: MockedResponse[], options: { proposal?: MaterialChange; isO
 }
 
 describe("proposal review", () => {
+  it("lets the owner publish the approved draft with no public version", async () => {
+    const { user, refresh } = show([
+      review({ ...pending, outcome: "approved" }), threads([]),
+      { request: { query: MERGE_MATERIAL_CHANGE_MUTATION, variables: { id, expectedHeadId: headId } },
+        result: { data: { mergeMaterialChange: { materialId, publishedRevisionId: base } } } },
+    ], { proposal: { ...change, authorId: actor, initialPublication: true } });
+    await user.click(await screen.findByRole("button", { name: "Опубликовать" }));
+    expect(screen.getByText("Опубликовать эту версию материала?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Опубликовать" }));
+    expect(await screen.findByText("Материал опубликован.")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { authorId: actor, outcome: "pending" },
+    { authorId: author, outcome: "approved" },
+  ] as const)("does not offer publication without ownership and approval", async ({ authorId, outcome }) => {
+    show([review({ ...pending, outcome }), threads([])],
+      { proposal: { ...change, authorId, initialPublication: true }, isOwner: true });
+    expect(await screen.findByText(outcome === "pending" ? "На ревью" : "Одобрено")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Опубликовать" })).not.toBeInTheDocument();
+  });
+
   it("does not accept votes from the proposal author even if assigned", async () => {
     show([review(pending), threads([])], { proposal: { ...change, authorId: actor } });
     expect(await screen.findByText("Автор предложения не может голосовать за него.")).toBeInTheDocument();

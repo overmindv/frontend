@@ -33,6 +33,14 @@ export const SAVE_MATERIAL_DRAFT_MUTATION = gql`
   }
 `;
 
+export const SUBMIT_MATERIAL_PUBLICATION_MUTATION = gql`
+  mutation SubmitMaterialPublication($id: ID!, $expectedRevisionId: ID!) {
+    submitMaterialPublication(id: $id, expectedRevisionId: $expectedRevisionId) {
+      id materialId baseRevisionId status initialPublication
+    }
+  }
+`;
+
 export const MATERIAL_TOPIC_SEARCH = gql`
   query MaterialTopicSearch($search: String!, $offset: Int!) {
     topics(filter: { status: active, search: $search }, pagination: { limit: 20, offset: $offset }) { id title }

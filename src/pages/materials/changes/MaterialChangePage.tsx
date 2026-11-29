@@ -16,19 +16,30 @@ import "./changes.css";
 
 const statusLabels = { open: "Открыто", closed: "Закрыто", merged: "Принято" };
 const ChangeReview = lazy(() => import("../review/ChangeReview"));
+const MaterialText = lazy(() => import("../MaterialMarkdown").then(({ MaterialMarkdown }) => ({ default: MaterialMarkdown })));
 
 export default function MaterialChangePage() {
   const { changeId = "" } = useParams();
+  const { userId } = useAuth();
   const query = useQuery<{ materialChangeProposal: MaterialChange | null }>(MATERIAL_CHANGE_QUERY, {
     variables: { id: changeId, includeSource: false }, skip: !isMaterialID(changeId), fetchPolicy: "no-cache",
   });
   const change = query.data?.materialChangeProposal;
+  let backHref = "/materials";
+  let backLabel = "Материалы";
+  if (change?.id === changeId && isMaterialID(change.materialId)) {
+    if (!change.initialPublication || change.status === "merged") {
+      backHref = `/materials/${change.materialId}`;
+      backLabel = "К материалу";
+    } else if (userId === change.authorId) {
+      backHref = `/materials/${change.materialId}/edit`;
+      backLabel = "К черновику";
+    }
+  }
   const retry = query.error && query.error.graphQLErrors.every(({ extensions }) =>
     extensions?.code !== "NOT_FOUND" && extensions?.code !== "PERMISSION_DENIED");
   return <main className="page-shell material-change-page">
-    {change?.id === changeId && isMaterialID(change.materialId) ?
-      <Link className="back-link material-back" to={`/materials/${change.materialId}`}><ArrowLeft size={16} aria-hidden="true" /> К материалу</Link> :
-      <Link className="back-link material-back" to="/materials"><ArrowLeft size={16} aria-hidden="true" /> Материалы</Link>}
+    <Link className="back-link material-back" to={backHref}><ArrowLeft size={16} aria-hidden="true" /> {backLabel}</Link>
     {query.loading ? <div className="content-state"><Spinner label="Открываем предложение" /></div> :
       retry ? <div className="content-state">
         <p role="alert">Не удалось открыть предложение.</p>
@@ -74,7 +85,7 @@ function ChangeView({ change, refresh }: { change: MaterialChange; refresh: () =
     <header className="page-heading change-heading">
       <div>
         <span className="section-kicker">Материал</span>
-        <h1>Предложение правки</h1>
+        <h1>{change.initialPublication ? "Первая публикация" : "Предложение правки"}</h1>
         {change.head.message && <p>{change.head.message}</p>}
         <div className="material-meta">
           <span className="badge">{statusLabels[status]}</span>
@@ -83,9 +94,9 @@ function ChangeView({ change, refresh }: { change: MaterialChange; refresh: () =
         </div>
       </div>
       {ownOpen && <div className="change-actions">
-        <Link className="button button--primary" to={`${changeHref(change.id)}/edit`}>
+        {!change.initialPublication && <Link className="button button--primary" to={`${changeHref(change.id)}/edit`}>
           <GitCommitHorizontal size={16} aria-hidden="true" /> Новая версия
-        </Link>
+        </Link>}
         {!confirm && <button type="button" className="button button--ghost" onClick={() => setConfirm(true)}>
           <GitPullRequestClosed size={16} aria-hidden="true" /> Закрыть
         </button>}
@@ -99,14 +110,18 @@ function ChangeView({ change, refresh }: { change: MaterialChange; refresh: () =
     </div>}
     {change.baseOutdated && status === "open" && <div className="change-actions">
       <p role="status">Основание предложения больше не является текущей публикацией.</p>
-      {ownOpen && tab !== "review" && <Link className="button button--ghost" to={`${changeHref(change.id)}/rebase`}>Обновить основу</Link>}
+        {ownOpen && !change.initialPublication && tab !== "review" &&
+          <Link className="button button--ghost" to={`${changeHref(change.id)}/rebase`}>Обновить основу</Link>}
     </div>}
     <div className="change-tabs" role="group" aria-label="Раздел предложения">
-      <button type="button" className="button button--ghost" aria-pressed={tab === "diff"} onClick={() => setTab("diff")}>Изменения</button>
-      <button type="button" className="button button--ghost" aria-pressed={tab === "history"} onClick={() => setTab("history")}>История версий</button>
+      <button type="button" className="button button--ghost" aria-pressed={tab === "diff"} onClick={() => setTab("diff")}>
+        {change.initialPublication ? "Текст" : "Изменения"}
+      </button>
+      {!change.initialPublication && <button type="button" className="button button--ghost" aria-pressed={tab === "history"}
+        onClick={() => setTab("history")}>История версий</button>}
       <button type="button" className="button button--ghost" aria-pressed={tab === "review"} onClick={() => setTab("review")}>Ревью</button>
     </div>
-    {tab === "diff" ? <>
+    {tab === "diff" ? change.initialPublication ? <InitialPublicationText change={change} /> : <>
       <div className="change-comparison">
         <h2>Основание и версия {revision.ordinal}</h2>
         {selected && selected.id !== change.head.id &&
@@ -119,4 +134,22 @@ function ChangeView({ change, refresh }: { change: MaterialChange; refresh: () =
           selectCurrent={selected && selected.id !== change.head.id ? () => setSelected(undefined) : undefined} />
       </Suspense>}
   </>;
+}
+
+function InitialPublicationText({ change }: { change: MaterialChange }) {
+  const query = useQuery<{ materialChangeProposal: MaterialChange | null }>(MATERIAL_CHANGE_QUERY, {
+    variables: { id: change.id, includeSource: true }, fetchPolicy: "no-cache",
+  });
+  const proposal = query.data?.materialChangeProposal;
+  if (query.loading) return <Spinner label="Загружаем текст" />;
+  if (query.error || proposal?.id !== change.id || !proposal.initialPublication ||
+    proposal.head.id !== change.head.id || typeof proposal.head.source !== "string") {
+    return <div className="content-state">
+      <p role="alert">Не удалось загрузить текст ревизии.</p>
+      <button type="button" className="button button--ghost" onClick={() => void query.refetch().catch(() => undefined)}>Повторить</button>
+    </div>;
+  }
+  return <Suspense fallback={<Spinner label="Открываем текст" />}>
+    <MaterialText source={proposal.head.source} />
+  </Suspense>;
 }

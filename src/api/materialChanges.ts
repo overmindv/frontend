@@ -3,7 +3,7 @@ import { gql } from "@apollo/client";
 export const MATERIAL_CHANGE_QUERY = gql`
   query MaterialChange($id: ID!, $includeSource: Boolean!) {
     materialChangeProposal(id: $id) {
-      id materialId authorId baseRevisionId status baseOutdated createdAt
+      id materialId authorId baseRevisionId status baseOutdated initialPublication createdAt
       head { id ordinal message createdAt source @include(if: $includeSource) }
     }
   }
@@ -67,6 +67,7 @@ export type MaterialChange = {
   baseRevisionId: string;
   status: "open" | "closed" | "merged";
   baseOutdated: boolean;
+  initialPublication: boolean;
   createdAt: string;
   head: ChangeRevisionSummary & { source?: string };
 };

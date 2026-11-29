@@ -6,7 +6,8 @@ import { GraphQLError } from "graphql";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  CREATE_MATERIAL_DRAFT_MUTATION, MATERIAL_DRAFT_QUERY, MATERIAL_TOPIC_SEARCH, SAVE_MATERIAL_DRAFT_MUTATION,
+  CREATE_MATERIAL_DRAFT_MUTATION, MATERIAL_DRAFT_QUERY, MATERIAL_TOPIC_LABEL, MATERIAL_TOPIC_SEARCH,
+  SAVE_MATERIAL_DRAFT_MUTATION, SUBMIT_MATERIAL_PUBLICATION_MUTATION,
   type DraftRevision, type MaterialDraft,
 } from "../../../api/materialDrafts";
 import { uploadMaterialAttachment } from "../../../api/materialMedia";
@@ -54,6 +55,7 @@ function show(mocks: MockedResponse[], path = `/materials/${id}/edit`) {
   const router = createMemoryRouter([
     { path: "/materials/:id/edit", element: <MaterialDraftPage /> },
     { path: "/materials/new", element: <MaterialDraftPage /> },
+    { path: "/materials/changes/:changeId", element: <h1>Первая публикация</h1> },
     { path: "/materials", element: <h1>Каталог</h1> },
   ], { initialEntries: ["/materials", path] });
   render(<MockedProvider mocks={mocks} addTypename={false} cache={new InMemoryCache({ addTypename: false })}>
@@ -65,6 +67,64 @@ function show(mocks: MockedResponse[], path = `/materials/${id}/edit`) {
 async function addLine(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Текст Markdown"), "{End}{Enter}Новая строка");
 }
+
+describe("initial publication", () => {
+  const proposalId = "00000000-0000-4000-8000-000000000219";
+  const ready: MaterialDraft = { ...draft, learning: { topicIds: [topicId] } };
+  const topic: MockedResponse = {
+    request: { query: MATERIAL_TOPIC_LABEL, variables: { id: topicId } },
+    result: { data: { topic: { id: topicId, title: "Графы" } } },
+  };
+
+  function submit(expectedRevisionId: string, result: MockedResponse["result"]): MockedResponse {
+    return {
+      request: { query: SUBMIT_MATERIAL_PUBLICATION_MUTATION, variables: { id, expectedRevisionId } },
+      result,
+    };
+  }
+
+  it("submits only the newly saved revision and opens the review", async () => {
+    const user = show([
+      readDraft(ready),
+      topic,
+      mutation({ ...input, metadata: { ...input.metadata, topicIds: [topicId] } }, saveSuccess),
+      submit(secondId, { data: { submitMaterialPublication: {
+        id: proposalId, materialId: id, initialPublication: true, status: "open", baseRevisionId: secondId,
+      } } }),
+    ]);
+    const send = await screen.findByRole("button", { name: "Отправить на ревью" });
+    await addLine(user);
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(await screen.findByText("Ревизия 2")).toBeInTheDocument();
+    await user.click(send);
+    expect(await screen.findByRole("heading", { name: "Первая публикация" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("requires a topic before contacting the review API", async () => {
+    const user = show([readDraft()]);
+    await user.click(await screen.findByRole("button", { name: "Отправить на ревью" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Для ревью нужна тема.");
+  });
+
+  it.each([
+    ["ATTACHMENTS_PENDING", "Вложения еще проверяются.", false],
+    ["REVISION_CONFLICT", "Черновик изменился на сервере.", true],
+  ] as const)("keeps the draft and handles %s", async (code, message, blocked) => {
+    const user = show([
+      readDraft(ready), topic,
+      submit(firstId, { errors: [new GraphQLError("internal details", { extensions: { code } })] }),
+    ]);
+    const send = await screen.findByRole("button", { name: "Отправить на ревью" });
+    await user.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText("internal details")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Текст Markdown")).toHaveValue(original.source);
+    if (blocked) expect(send).toBeDisabled();
+    else expect(send).toBeEnabled();
+  });
+});
 
 describe("draft photo groups", () => {
   const secondFile = "00000000-0000-4000-8000-000000000212";
