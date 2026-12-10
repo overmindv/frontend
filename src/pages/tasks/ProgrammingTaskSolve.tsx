@@ -22,6 +22,7 @@ import { useSubmissionRecovery, submissionRetryKey } from "./useSubmissionRecove
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { Spinner } from "../../components/common/Spinner";
 import { ShareButton } from "../../components/progress/ShareButton";
+import { CopyCodeButton } from "./CopyCodeButton";
 import { TaskSolveStatusBanner, type TaskSolveStats } from "./useTaskSolveStatus";
 
 const maxSourceFileSize = 256 * 1024;
@@ -350,6 +351,9 @@ export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, sol
               <span>{defaultFileNameFor(language)}</span>
               <small>{solveMode === "editor" ? "Будет отправлено" : "Используется файл"}</small>
             </div>
+            {solveMode === "editor" && draftCode.trim() !== "" && (
+              <div className="code-editor-stub__actions"><CopyCodeButton code={draftCode} /></div>
+            )}
             <div className="code-editor-stub__body">
               <div className="code-editor-stub__lines" aria-hidden="true">
                 <pre ref={lineNumbers}>{draftCode.split("\n").map((_, index) => index + 1).join("\n")}</pre>

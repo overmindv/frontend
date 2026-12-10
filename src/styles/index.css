@@ -951,6 +951,13 @@ figcaption, blockquote { margin: 0; }
   overflow-x: auto;
 }
 .code-result-card > .code-result { border: 0; }
+.code-source { padding: 14px 20px; min-width: 0; }
+.code-source__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.code-source__heading h2 { margin: 0; font-size: 1rem; }
+.code-source pre { margin: 10px 0 0; padding: 12px; max-height: 18rem; overflow: auto; border-radius: var(--r-sm); background: var(--input); font: 0.85rem/1.65 var(--mono); tab-size: 4; }
+.copy-code { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.copy-code [role="status"] { color: var(--text-muted); font-size: 0.8rem; }
+.code-editor-stub__actions { padding: 8px 12px; border-bottom: 1px solid var(--border); }
 
 /* ---- Программинг-задача ---- */
 .page-shell.programming-solve-page { max-width: 1240px; }

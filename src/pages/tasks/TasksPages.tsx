@@ -8,6 +8,7 @@ import { learnerDiagnosticPath } from "../../api/learnerDiagnostic";
 import { getErrorMessage } from "../../api/errors";
 import {
   IT_CODE_SUBMISSION_QUERY,
+  IT_CODE_SUBMISSION_SOURCE_QUERY,
   IT_TASK_QUERY,
   IT_TASK_TOPICS_QUERY,
   IT_TASKS_QUERY,
@@ -26,6 +27,7 @@ import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { Spinner } from "../../components/common/Spinner";
 import { ShareButton } from "../../components/progress/ShareButton";
 import { useAuth } from "../../context/AuthContext";
+import { CopyCodeButton } from "./CopyCodeButton";
 import { CodeSubmissionResult, ProgrammingTaskSolve } from "./ProgrammingTaskSolve";
 import { TaskSolveStatusBanner, useTaskSolveStatus } from "./useTaskSolveStatus";
 
@@ -402,6 +404,7 @@ export function SubmissionDetailPage() {
 // вердикт, метаданные, исходный код и детали запуска из песочницы.
 export function CodeSubmissionDetailPage() {
   const { id = "" } = useParams();
+  const { userId } = useAuth();
   const { data, loading, error } = useQuery(IT_CODE_SUBMISSION_QUERY, {
     variables: { id },
   });
@@ -437,12 +440,33 @@ export function CodeSubmissionDetailPage() {
           <div><dt>Версия задачи</dt><dd>{submission.taskVersionNumber}</dd></div>
           {submission.runMode === "samples" && <div><dt>Пройдено примеров</dt><dd>{submission.tests.length > 0 ? `${passed} из ${submission.tests.length}` : "—"}</dd></div>}
         </dl>
+        {userId === submission.userId && <OwnedCodeSource key={submission.id} id={submission.id} />}
         <CodeSubmissionResult examples={task?.examples ?? []} submission={submission} />
         <footer>
           <Link className="button button--primary" to={`/tasks/${submission.taskId}`}>Открыть задачу</Link>
         </footer>
       </section>
     </main>
+  );
+}
+
+function OwnedCodeSource({ id }: { id: string }) {
+  const { data, loading } = useQuery(IT_CODE_SUBMISSION_SOURCE_QUERY, {
+    variables: { id },
+    fetchPolicy: "no-cache",
+  });
+  const code = data?.itCodeSubmissionSource;
+  if (loading) return <Spinner label="Загружаем исходный код…" />;
+  if (!code) return <p className="code-source">Код этой попытки недоступен.</p>;
+
+  return (
+    <section className="code-source" aria-label="Исходный код">
+      <div className="code-source__heading">
+        <h2>Исходный код</h2>
+        <CopyCodeButton code={code} />
+      </div>
+      <pre tabIndex={0} aria-label="Код решения">{code}</pre>
+    </section>
   );
 }
 
