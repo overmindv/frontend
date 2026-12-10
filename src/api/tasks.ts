@@ -189,6 +189,12 @@ export const MY_IT_SUBMISSIONS_QUERY: TypedDocumentNode<Schema.MyItSubmissionsQu
   ${SUBMISSION_FIELDS}
 `;
 
+export const IT_CODE_SUBMISSION_SOURCE_QUERY: TypedDocumentNode<Schema.ItCodeSubmissionSourceQuery, Schema.ItCodeSubmissionSourceQueryVariables> = gql`
+  query ITCodeSubmissionSource($id: ID!) {
+    itCodeSubmissionSource(id: $id)
+  }
+`;
+
 export const IT_CODE_SUBMISSION_QUERY: TypedDocumentNode<Schema.ItCodeSubmissionQuery, Schema.ItCodeSubmissionQueryVariables> = gql`
   query ITCodeSubmission($id: ID!) {
     itCodeSubmission(id: $id) {
