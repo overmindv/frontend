@@ -1601,3 +1601,12 @@ figcaption, blockquote { margin: 0; }
 .recommendation-row:hover, .task-card:hover { background: var(--accent-soft); }
 .task-card h2, .recommendation-row strong { overflow-wrap: anywhere; }
 :root[data-theme="dark"] .button--primary { color: #151922; }
+
+.account-recovery .form + .form, .account-recovery .form + p { margin-top: 16px; }
+.account-recovery .form { margin-bottom: 16px; }
+.account-privacy { max-width: 720px; }
+.account-privacy > section { margin-block: 24px; }
+.account-privacy .form, .account-request { margin-top: 16px; max-width: 440px; }
+.account-privacy details { overflow-wrap: anywhere; }
+.account-privacy p a, .account-recovery > a { color: var(--accent); text-decoration: underline; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -87,6 +87,8 @@ export function Login() {
         {loading ? <Spinner label="Входим…" /> : "Войти"}
       </button>
 
+      <Link className="form__footer" to="/account/recovery">Забыли пароль?</Link>
+
       <p className="form__footer">
         Ещё нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
       </p>

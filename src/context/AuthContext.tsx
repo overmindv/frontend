@@ -25,6 +25,7 @@ interface AuthContextValue {
   isLoading: boolean;
   signIn: (payload: AuthPayload) => void;
   logout: () => void;
+  clearSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -52,6 +53,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setSessionRestored(true);
   }, [meData, meLoading]);
 
+  const clearSession = useCallback(async () => {
+    setUser(null);
+    await apolloClient.clearStore();
+  }, []);
+
   const logoutPending = useRef(false);
   const [logoutError, setLogoutError] = useState(false);
   const logout = useCallback(() => {
@@ -62,8 +68,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setLogoutError(false);
       try {
         await logoutMutation({ context: { optionalSession: true } });
-        setUser(null);
-        await apolloClient.clearStore();
+        await clearSession();
         navigate("/login", { replace: true, state: null });
       } catch {
         setLogoutError(true);
@@ -71,7 +76,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         logoutPending.current = false;
       }
     })();
-  }, [logoutMutation, navigate]);
+  }, [clearSession, logoutMutation, navigate]);
 
   useEffect(() => setUnauthenticatedHandler(logout), [logout]);
 
@@ -92,8 +97,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isLoading: !sessionRestored || (user == null && meLoading),
       signIn,
       logout,
+      clearSession,
     }),
-    [logout, meLoading, sessionRestored, signIn, user],
+    [clearSession, logout, meLoading, sessionRestored, signIn, user],
   );
 
   return (

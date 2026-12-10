@@ -1,3 +1,5 @@
+import { AccountRecoveryPage } from "./pages/AccountRecoveryPage";
+import { AccountPrivacyPage } from "./pages/AccountPrivacyPage";
 import { SavedPlansPage } from "./pages/SavedPlansPage";
 import { SavedPlanPage } from "./pages/SavedPlanPage";
 import { lazy, Suspense } from "react";
@@ -70,6 +72,8 @@ export function AppRoutes() {
       <Route path="/code-submission/:id" element={<PrivateRoute><CodeSubmissionDetailPage /></PrivateRoute>} />
       <Route path="/notifications" element={<PrivateRoute><NotificationsPage /></PrivateRoute>} />
       <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
+      <Route path="/account/recovery" element={<AccountRecoveryPage />} />
+      <Route path="/account/privacy" element={<AccountPrivacyPage />} />
       <Route path="/profile/settings" element={<PrivateRoute><ProfileSettingsPage /></PrivateRoute>} />
       <Route path="/users/:id" element={<PrivateRoute><PublicUserProfilePage /></PrivateRoute>} />
       <Route path="/rating" element={<PrivateRoute><Suspense fallback={<Spinner />}><RatingPage /></Suspense></PrivateRoute>} />
