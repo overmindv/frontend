@@ -7,7 +7,7 @@ import { AuthProvider } from "../../context/AuthContext";
 import { meMock } from "../../test/authMocks";
 import { Register } from "./Register";
 
-test("регистрирует пользователя и автоматически входит", async () => {
+test("исправляет несовпадающий пароль, регистрирует пользователя и автоматически входит", async () => {
   const user = userEvent.setup();
   const variables = {
     input: {
@@ -68,7 +68,17 @@ test("регистрирует пользователя и автоматиче�
   await user.type(screen.getByLabelText("Фамилия"), "Пользователь");
   await user.type(screen.getByLabelText("Username"), "new_user");
   await user.type(screen.getByLabelText(/Телефон/), "+79991234567");
-  await user.click(screen.getByRole("button", { name: "Создать аккаунт" }));
+  const confirmation = screen.getByLabelText("Повторите пароль", { exact: true });
+  const register = screen.getByRole("button", { name: "Создать аккаунт" });
+  await user.type(confirmation, "different");
+  await user.click(register);
+  expect(screen.getByRole("alert")).toHaveTextContent("Пароли не совпадают.");
+  expect(confirmation).toHaveFocus();
+  expect(screen.queryByText("Страница профиля")).not.toBeInTheDocument();
+
+  await user.clear(confirmation);
+  await user.type(confirmation, variables.input.password);
+  await user.click(register);
 
   expect(await screen.findByText("Страница профиля")).toBeInTheDocument();
   // Токен остаётся в httpOnly cookie и не попадает в localStorage.
