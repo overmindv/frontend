@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@apollo/client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getErrorMessage } from "../../api/errors";
 import type { LearningPlanContextQuery, LearningPlanViewFragment } from "../../api/generated";
@@ -10,6 +10,7 @@ import {
 } from "../../api/learnerStudyPlan";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { Spinner } from "../../components/common/Spinner";
+import { LearningPlanActions, StudyStepProgress } from "./LearningPlanActions";
 
 type Plan = LearningPlanViewFragment;
 type Step = Plan["weeks"][number]["items"][number];
@@ -63,6 +64,7 @@ function PlanControls({ context, refreshContext }: { context: LearningPlanContex
   });
   const [generate] = useMutation(GENERATE_LEARNING_PLAN_MUTATION);
   const [generated, setGenerated] = useState<Plan>();
+  const [awaitingVersion, setAwaitingVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -94,14 +96,48 @@ function PlanControls({ context, refreshContext }: { context: LearningPlanContex
     }
   }
 
+  async function refreshPlan(replan = false) {
+    const [result] = await Promise.all([current.refetch(), refreshContext()]);
+    setGenerated(result.data.currentLearningPlan);
+    if (replan && plan && result.data.currentLearningPlan.version === plan.version) setAwaitingVersion(plan.version);
+  }
+
+  const refetchPlan = current.refetch;
+  useEffect(() => {
+    if (awaitingVersion === undefined) return;
+    let cancelled = false;
+    let checks = 0;
+    let timer: number | undefined;
+    function schedule() {
+      timer = window.setTimeout(async () => {
+        if (cancelled) return;
+        try {
+          if (document.visibilityState === "visible") {
+            const result = await refetchPlan();
+            if (cancelled) return;
+            const update = result.data.currentLearningPlan;
+            setGenerated(update);
+            if (update.version !== awaitingVersion) {
+              setAwaitingVersion(undefined);
+              return;
+            }
+          }
+        } catch { /* Можно загрузить план вручную, если связь не восстановится. */ }
+        if (!cancelled && ++checks < 5) schedule();
+        else if (!cancelled) setAwaitingVersion(undefined);
+      }, 4000);
+    }
+    schedule();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [awaitingVersion, refetchPlan]);
+
   async function reloadPlan() {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     setError(null);
     try {
-      await Promise.all([refreshContext(), current.refetch()]);
-      setGenerated(undefined);
+      await refreshPlan();
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
@@ -129,7 +165,8 @@ function PlanControls({ context, refreshContext }: { context: LearningPlanContex
       </button>}
     </div>
     <ErrorMessage message={error} />
-    {plan && <PlanSchedule key={plan.version} goalId={goal.id} plan={plan} />}
+    {awaitingVersion !== undefined && <p role="status">Ждём обновления учебного плана.</p>}
+    {plan && <PlanSchedule key={plan.version} goalId={goal.id} plan={plan} refresh={refreshPlan} />}
   </section>;
 }
 
@@ -141,7 +178,7 @@ function dateLabel(date: string): string {
   return new Intl.DateTimeFormat("ru", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function PlanSchedule({ goalId, plan }: { goalId: string; plan: Plan }) {
+function PlanSchedule({ goalId, plan, refresh }: { goalId: string; plan: Plan; refresh: (replan?: boolean) => Promise<void> }) {
   const today = dateAtTimezone(plan.timezone);
   const currentIndex = plan.weeks.findIndex((week) => today <= week.through);
   const defaultIndex = currentIndex >= 0 ? currentIndex : Math.max(0, plan.weeks.length - 1);
@@ -159,7 +196,7 @@ function PlanSchedule({ goalId, plan }: { goalId: string; plan: Plan }) {
   const canOpenNext = !plan.stale && fresh && !plan.blockedReason;
 
   function stepView(item: Step) {
-    return <StudyStep key={item.ordinal} step={item} next={item.ordinal === plan.nextStep}
+    return <StudyStep key={item.ordinal} goalId={goalId} planVersion={plan.version} step={item} refresh={refresh} next={item.ordinal === plan.nextStep}
       open={canOpenNext && item.ordinal === plan.nextStep}
       reasons={explanations.get(item.ordinal)?.map((reason) => nextReasons[reason.code]).filter(Boolean) ?? []} />;
   }
@@ -185,10 +222,11 @@ function PlanSchedule({ goalId, plan }: { goalId: string; plan: Plan }) {
     {moreThanWeek && <section aria-label="Следующий шаг"><ol>{stepView(next)}</ol></section>}
     {limits.length > 0 && <section aria-label="Ограничения плана"><ul>{limits.map((limit) => <li key={limit}>{limit}</li>)}</ul></section>}
     {explanation.error && <p>Объяснения к занятиям пока недоступны.</p>}
+    <LearningPlanActions goalId={goalId} plan={plan} next={canOpenNext ? next : undefined} refresh={refresh} />
   </>;
 }
 
-function StudyStep({ step, next, open, reasons }: { step: Step; next: boolean; open: boolean; reasons: string[] }) {
+function StudyStep({ goalId, planVersion, step, next, open, reasons, refresh }: { goalId: string; planVersion: number; step: Step; next: boolean; open: boolean; reasons: string[]; refresh: () => Promise<void> }) {
   const isMaterial = step.kind === "theory";
   const active = !step.superseded && !step.skipped;
   const variables = { resourceId: step.resourceId };
@@ -198,13 +236,18 @@ function StudyStep({ step, next, open, reasons }: { step: Step; next: boolean; o
   const revision = isMaterial ? material.data?.publishedMaterial?.publishedRevisionId : task.data?.itTask.taskVersionId;
   const resourceReady = Boolean(title) && revision === step.revisionId;
   const checking = active && (isMaterial ? material.loading : task.loading);
-  const href = `/${isMaterial ? "materials" : "tasks"}/${encodeURIComponent(step.resourceId)}`;
+  const planParams = new URLSearchParams({
+    planGoal: goalId, planVersion: String(planVersion), planStep: String(step.ordinal), planRevision: step.revisionId,
+  });
+  const href = `/${isMaterial ? "materials" : "tasks"}/${encodeURIComponent(step.resourceId)}?${planParams}`;
   return <li>
     <p>
       {next && <strong>Следующий шаг · </strong>}
       {stageLabels[step.stage] ?? "Занятие"} · {step.estimatedMinutes} мин
     </p>
     {resourceReady && open && active ? <Link to={href}>{title}</Link> : title && <p>{title}</p>}
+    {resourceReady && open && active && !isMaterial &&
+      <StudyStepProgress goalId={goalId} planVersion={planVersion} step={step} refresh={refresh} />}
     {checking && <span>Загружаем занятие…</span>}
     {!checking && active && !resourceReady && <p>Материал или задача недоступны.</p>}
     {step.superseded && <p>Занятие заменено.</p>}
