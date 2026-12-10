@@ -234,6 +234,22 @@ export type LearnerSelfAssessmentInput = {
   topicId: string;
 };
 
+export type LearnerStudyPlanFeedbackAction =
+  | 'NOT_RELEVANT'
+  | 'PAUSE'
+  | 'RESUME'
+  | 'SET_BUDGET'
+  | 'SKIP'
+  | 'TOO_EASY'
+  | 'TOO_HARD';
+
+export type LearnerStudyPlanFeedbackInput = {
+  action: LearnerStudyPlanFeedbackAction;
+  ordinal?: number | null | undefined;
+  planVersion: number;
+  weeklyMinutes?: number | null | undefined;
+};
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -373,6 +389,29 @@ export type StartTaskCollectionInput = {
   telegramChannels?: Array<string> | null | undefined;
   websiteUrls?: Array<string> | null | undefined;
 };
+
+export type StudyActivityInput = {
+  active: boolean;
+  clientEventId: string;
+  durationSeconds: number;
+  kind: StudyActivityKind;
+  occurredAt: string;
+  resourceId: string;
+  resourceKind: StudyActivityResource;
+  resourceRevisionId: string;
+  sessionId: string;
+  visible: boolean;
+};
+
+export type StudyActivityKind =
+  | 'FINISH'
+  | 'HEARTBEAT'
+  | 'START'
+  | 'VIEW';
+
+export type StudyActivityResource =
+  | 'CONTENT'
+  | 'TASKS';
 
 export type SubmitMaterialReviewInput = {
   decision: MaterialReviewDecisionKind;
@@ -942,6 +981,33 @@ export type LearningPlanMaterialQueryVariables = Exact<{
 
 export type LearningPlanMaterialQuery = { publishedMaterial: { title: string, publishedRevisionId: string | null } | null };
 
+export type RecordPlanFeedbackMutationVariables = Exact<{
+  goalId: string;
+  input: LearnerStudyPlanFeedbackInput;
+  requestId: string;
+}>;
+
+
+export type RecordPlanFeedbackMutation = { submitLearningPlanFeedback: { planVersion: number } };
+
+export type CompletePlanStepMutationVariables = Exact<{
+  goalId: string;
+  planVersion: number;
+  ordinal: number;
+}>;
+
+
+export type CompletePlanStepMutation = { completeLearningPlanStepActivity: { version: number } };
+
+export type AssessPlanStepMutationVariables = Exact<{
+  goalId: string;
+  planVersion: number;
+  ordinal: number;
+}>;
+
+
+export type AssessPlanStepMutation = { recordLearningPlanStepAssessment: { version: number } };
+
 export type MaterialChangeQueryVariables = Exact<{
   id: string;
   includeSource: boolean;
@@ -1311,6 +1377,13 @@ export type MediaFileQueryVariables = Exact<{
 
 
 export type MediaFileQuery = { mediaFile: { id: string, status: MediaStatus, purpose: MediaPurpose } };
+
+export type RecordReadingActivityMutationVariables = Exact<{
+  input: StudyActivityInput;
+}>;
+
+
+export type RecordReadingActivityMutation = { captureStudyActivity: { clientEventId: string } };
 
 export type SavedPlanFieldsFragment = { id: string, goal: string, isOwner: boolean, public: boolean, revision: number, minutes: number, sessionCount: number, progressAvailable: boolean, materials: Array<{ id: string, title: string, url: string, action: string, minutes: number, status: MaterialProgress }>, tasks: Array<{ id: string, versionId: string, title: string, minutes: number, completed: boolean, completionVersionId: string | null }> };
 
