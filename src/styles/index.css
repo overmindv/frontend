@@ -105,6 +105,26 @@ figcaption, blockquote { margin: 0; }
 
 #root { min-height: 100vh; }
 
+.skip-link {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 1000;
+  transform: translateY(calc(-100% - 20px));
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--r-md);
+}
+
+.skip-link:focus { transform: none; }
+
+.route-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 /* ---- Каркас приложения: сайдбар слева, топбар и контент справа ---- */
 .app-frame {
   display: grid;

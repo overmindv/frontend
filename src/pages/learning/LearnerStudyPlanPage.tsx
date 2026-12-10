@@ -154,7 +154,7 @@ function PlanControls({ context, refreshContext }: { context: LearningPlanContex
   </div>;
 
   return <section className="practice-form" aria-label="Занятия по плану">
-    {!plan && <p>Плана пока нет. Постройте его по вашей цели и недельному времени.</p>}
+    {!plan && <p role="status">Плана пока нет. Постройте его по вашей цели и недельному времени.</p>}
     {!availability && <p>Укажите доступное время в настройках цели.</p>}
     <div className="practice-controls">
       {availability && <button className="button button--primary" disabled={busy} type="button" onClick={() => { void buildPlan(); }}>
