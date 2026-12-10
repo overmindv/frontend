@@ -351,6 +351,11 @@ export type PaginationInput = {
   offset?: number | null | undefined;
 };
 
+export type RatingMode =
+  | 'CONTRIBUTION'
+  | 'LEARNING'
+  | 'TOTAL';
+
 export type RebaseMaterialChangeInput = {
   attachments?: Array<MaterialAttachmentInput> | null | undefined;
   baseRevisionId: string;
@@ -1377,6 +1382,38 @@ export type MediaFileQueryVariables = Exact<{
 
 
 export type MediaFileQuery = { mediaFile: { id: string, status: MediaStatus, purpose: MediaPurpose } };
+
+export type RatingLeaderboardQueryVariables = Exact<{
+  mode: RatingMode;
+  cursor?: string | null | undefined;
+}>;
+
+
+export type RatingLeaderboardQuery = { leaderboard: { nextCursor: string | null, entries: Array<{ userId: string, displayName: string, points: number }> } };
+
+export type OwnRatingQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type OwnRatingQuery = { myRating: { total: number, learning: number, contribution: number } };
+
+export type OwnScoreHistoryQueryVariables = Exact<{
+  cursor?: string | null | undefined;
+}>;
+
+
+export type OwnScoreHistoryQuery = { scoreHistory: { nextCursor: string | null, entries: Array<{ id: string, track: RatingMode, reason: string, points: number, occurredAt: string }> } };
+
+export type RatingVisibilityQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type RatingVisibilityQuery = { myRatingVisibility: boolean };
+
+export type SetRatingVisibilityMutationVariables = Exact<{
+  visible: boolean;
+}>;
+
+
+export type SetRatingVisibilityMutation = { setMyRatingVisibility: boolean };
 
 export type RecordReadingActivityMutationVariables = Exact<{
   input: StudyActivityInput;
