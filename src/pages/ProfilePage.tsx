@@ -98,7 +98,8 @@ function UserProfile({ userID, own }: { userID: string; own: boolean }) {
             {own && <Link className="button button--ghost profile-settings-link" to="/profile/settings"><Settings size={15} /> Настройки</Link>}
             {progress?.public && <ShareButton path={`/users/${profile.id}`} title={`Практика ${displayName}`} label="Поделиться статистикой" />}
             {!own && progress && <Link className="button button--ghost" to={`/compare/${profile.id}`}>Сравнить с собой</Link>}
-            <Link className="button button--ghost" to="/leaderboard">Рейтинг</Link>
+            <Link className="button button--ghost" to="/leaderboard">Рейтинг практики</Link>
+            {own && <Link className="button button--ghost" to="/rating">Баллы и история</Link>}
           </div>
         </header>
 
@@ -107,7 +108,7 @@ function UserProfile({ userID, own }: { userID: string; own: boolean }) {
         {progress && <ProgressOverview progress={progress} />}
         {!own && !progressLoading && !progressError && !progress && <div className="content-state content-state--compact"><UserRound size={22} /><strong>Статистика закрыта</strong><p>Пользователь пока не открыл свою статистику практики.</p></div>}
         {own && progress && <section className="progress-visibility" aria-label="Публичность статистики">
-          <div><strong>Показывать статистику другим</strong><p>{progress.public ? "Другие участники видят сводку, могут сравнить её со своей, а вы участвуете в рейтинге." : "Сейчас сводка доступна только вам. Откройте её, чтобы участвовать в рейтинге и делиться ссылкой."}</p></div>
+          <div><strong>Показывать статистику другим</strong><p>{progress.public ? "Другие участники видят сводку, могут сравнить её со своей, а вы участвуете в рейтинге практики." : "Сейчас сводка доступна только вам. Откройте её, чтобы участвовать в рейтинге практики и делиться ссылкой."}</p></div>
           <button className="button" type="button" disabled={visibilityState.loading} onClick={() => { void changeVisibility(); }}>{visibilityState.loading ? "Сохраняем…" : progress.public ? "Закрыть статистику" : "Открыть статистику"}</button>
           <ErrorMessage message={visibilityError} />
         </section>}

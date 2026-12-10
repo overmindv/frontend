@@ -1446,6 +1446,9 @@ figcaption, blockquote { margin: 0; }
 .rating-course-picker .field { min-width: 210px; }
 .rating-course-picker select { width: 100%; min-height: 40px; padding: 7px 12px; color: var(--text); background: var(--input); border: 1px solid var(--border-strong); border-radius: var(--r-md); }
 .rating-course-picker small { color: var(--text-muted); }
+.account-rating .practice-form { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.account-rating .rating-table { min-width: 480px; }
+.account-rating .account-rating-board { min-width: 280px; }
 .rating-table-section, .compare-table-section { min-width: 0; }
 .rating-table-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .rating-table-heading h2, .compare-table-section h2 { margin: 0; font-size: 1.16rem; }

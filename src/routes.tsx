@@ -21,6 +21,7 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { ComparePage } from "./pages/ComparePage";
 import { Spinner } from "./components/common/Spinner";
 
+const RatingPage = lazy(() => import("./pages/rating/RatingPage").then(({ RatingPage }) => ({ default: RatingPage })));
 const LearnerStudyPlanPage = lazy(() => import("./pages/learning/LearnerStudyPlanPage").then(({ LearnerStudyPlanPage }) => ({ default: LearnerStudyPlanPage })));
 const LearnerDiagnosticPage = lazy(() => import("./pages/learning/LearnerDiagnosticPage").then(({ LearnerDiagnosticPage }) => ({ default: LearnerDiagnosticPage })));
 const LearnerGoalPage = lazy(() => import("./pages/learning/LearnerGoalPage").then(({ LearnerGoalPage }) => ({ default: LearnerGoalPage })));
@@ -68,6 +69,7 @@ export function AppRoutes() {
       <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
       <Route path="/profile/settings" element={<PrivateRoute><ProfileSettingsPage /></PrivateRoute>} />
       <Route path="/users/:id" element={<PrivateRoute><PublicUserProfilePage /></PrivateRoute>} />
+      <Route path="/rating" element={<PrivateRoute><Suspense fallback={<Spinner />}><RatingPage /></Suspense></PrivateRoute>} />
       <Route path="/leaderboard" element={<PrivateRoute><LeaderboardPage /></PrivateRoute>} />
       <Route path="/compare/:id" element={<PrivateRoute><ComparePage /></PrivateRoute>} />
       <Route path="/admin/tasks" element={<PrivateRoute><AdminTasksPage /></PrivateRoute>} />
