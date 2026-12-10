@@ -95,6 +95,6 @@ it("даёт открыть следующий шаг с клавиатуры т
   const link = await screen.findByRole("link", { name: "Введение в графы" });
   link.focus();
   expect(link).toHaveFocus();
-  expect(link).toHaveAttribute("href", "/materials/article");
+  expect(link).toHaveAttribute("href", "/materials/article?planGoal=goal&planVersion=3&planStep=1&planRevision=revision");
   expect(screen.getByText("Для части тем пока нет подходящих материалов или задач.")).toBeVisible();
 });
