@@ -22,11 +22,21 @@ describe("photo group editing", () => {
     expect(insertPhotoGroup(plan, [id])).toBeNull();
   });
 
-  it("ignores a gallery example inside code and rejects references beyond the limit", () => {
-    expect(photoAttachmentProblem("````md\n" + block + "\n````", [])).toBe("");
+  it("оставляет одно место для фото, если в тексте уже 31 ссылка", () => {
     const source = Array.from({ length: 31 }, () => block).join("\n\n");
     expect(planPhotoInsertion(source, source.length).plan?.limit).toBe(1);
-    expect(photoAttachmentProblem(source + "\n\n" + block, [photo])).toBe("");
-    expect(photoAttachmentProblem(source + "\n\n" + block + "\n\n" + block, [photo])).toContain("32");
+  });
+
+  it.each([
+    { name: "пример блока внутри кода", source: "````md\n" + block + "\n````", files: [], problem: "" },
+    { name: "32 ссылки", source: Array(32).fill(block).join("\n\n"), files: [photo], problem: "" },
+    {
+      name: "33 ссылки",
+      source: Array(33).fill(block).join("\n\n"),
+      files: [photo],
+      problem: "В тексте может быть не больше 32 ссылок на фото.",
+    },
+  ])("проверяет ссылки на фото: $name", ({ source, files, problem }) => {
+    expect(photoAttachmentProblem(source, files)).toBe(problem);
   });
 });
