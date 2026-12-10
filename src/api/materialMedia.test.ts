@@ -73,11 +73,16 @@ describe("material attachment upload", () => {
     expect(mutate).toHaveBeenCalledOnce();
   });
 
-  it("rejects invalid file types and stops before sending a cancelled upload", async () => {
-    expect(attachmentFileError(new File(["text"], "unsafe.html", { type: "text/html" }))).not.toBeNull();
-    const tooLarge = sampleFile("photo.jpg", "image/jpeg");
-    Object.defineProperty(tooLarge, "size", { value: 20 * 1024 * 1024 + 1 });
-    expect(attachmentFileError(tooLarge)).toContain("20 МБ");
+  it.each([
+    { name: "неподдерживаемый тип", filename: "unsafe.html", mime: "text/html", size: 3, message: "не поддерживается" },
+    { name: "размер свыше лимита", filename: "photo.jpg", mime: "image/jpeg", size: 20 * 1024 * 1024 + 1, message: "20 МБ" },
+  ])("отклоняет вложение: $name", ({ filename, mime, size, message }) => {
+    const file = sampleFile(filename, mime);
+    Object.defineProperty(file, "size", { value: size });
+    expect(attachmentFileError(file)).toContain(message);
+  });
+
+  it("останавливает отменённую загрузку до отправки файла", async () => {
     const controller = new AbortController();
     controller.abort();
     await expect(uploadMaterialAttachment(sampleFile(), controller.signal)).rejects.toThrow();

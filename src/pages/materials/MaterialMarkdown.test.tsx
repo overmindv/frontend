@@ -34,13 +34,14 @@ describe("material links", () => {
     (url) => expect(materialMarkdownLink(url)).toBeUndefined(),
   );
 
-  it("opens files only through an allowlisted storage origin", () => {
+  it.each([
+    { name: "HTTPS из списка разрешённых", url: "https://files.example/content/a.pdf?sig=fixture", allowed: true },
+    { name: "HTTP на localhost", url: "http://localhost:9000/content/a.pdf", allowed: true },
+    { name: "похожий домен", url: "https://files.example.invalid/content/a.pdf", allowed: false },
+    { name: "HTTP вне localhost", url: "http://files.example/content/a.pdf", allowed: false },
+    { name: "учётные данные в адресе", url: "https://files.example@invalid.example/content/a.pdf", allowed: false },
+  ])("проверяет адрес файла: $name", ({ url, allowed }) => {
     const origins = ["https://files.example", "http://localhost:9000", "http://files.example"];
-    expect(materialDownloadURL("https://files.example/content/a.pdf?sig=fixture", origins))
-      .toBe("https://files.example/content/a.pdf?sig=fixture");
-    expect(materialDownloadURL("http://localhost:9000/content/a.pdf", origins)).toBeDefined();
-    expect(materialDownloadURL("https://files.example.invalid/content/a.pdf", origins)).toBeUndefined();
-    expect(materialDownloadURL("http://files.example/content/a.pdf", origins)).toBeUndefined();
-    expect(materialDownloadURL("https://files.example@invalid.example/content/a.pdf", origins)).toBeUndefined();
+    expect(materialDownloadURL(url, origins)).toBe(allowed ? url : undefined);
   });
 });
