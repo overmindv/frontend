@@ -33,7 +33,8 @@ function defaultFileNameFor(language: ITProgrammingLanguage): string {
 }
 
 interface ProgrammingTaskSolveProps {
-  diagnosticPath?: string | null;
+  returnPath?: string | null;
+  returnLabel?: string;
   task: ITTask;
   isAuthenticated: boolean;
   userId?: string | null;
@@ -43,7 +44,7 @@ interface ProgrammingTaskSolveProps {
 
 // ProgrammingTaskSolve показывает условие и способ отправки решения
 // (код из консоли либо файл) в двух равных колонках.
-export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, solveStatus, onCodeResult, diagnosticPath }: ProgrammingTaskSolveProps) {
+export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, solveStatus, onCodeResult, returnPath, returnLabel }: ProgrammingTaskSolveProps) {
   const [language, setLanguage] = useState<ITProgrammingLanguage>("python");
   const [solveMode, setSolveMode] = useState<SolveMode>("editor");
   const [sourceFile, setSourceFile] = useState<File | null>(null);
@@ -237,8 +238,8 @@ export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, sol
       {solveStatus && <TaskSolveStatusBanner stats={solveStatus} />}
 
       <div className="programming-solve-nav">
-        <Link className="back-link" to={diagnosticPath ?? "/tasks"}>
-          {diagnosticPath ? "← К диагностике" : "← Все задачи"}
+        <Link className="back-link" to={returnPath ?? "/tasks"}>
+          ← {returnLabel && returnPath ? returnLabel : "Все задачи"}
         </Link>
 
         <span>Версия {task.versionNumber}</span>

@@ -2,6 +2,8 @@ import { useMutation, useQuery } from "@apollo/client";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { planResourceContext } from "../../api/learningPlanProgress";
+import { learnerStudyPlanPath } from "../../api/learnerStudyPlan";
 import { learnerDiagnosticPath } from "../../api/learnerDiagnostic";
 import { getErrorMessage } from "../../api/errors";
 import {
@@ -143,12 +145,17 @@ export function TaskSolvePage() {
   const diagnosticGoal = params.get("diagnosticGoal");
   const diagnosticVersion = params.get("diagnosticVersion");
   const diagnosticPath = diagnosticGoal && diagnosticVersion ? learnerDiagnosticPath(diagnosticGoal) : null;
+  const plan = planResourceContext(params);
+  const studyPath = plan ? learnerStudyPlanPath(plan.goalId) : null;
+  const returnPath = diagnosticPath ?? studyPath;
+  const returnLabel = diagnosticPath ? "К диагностике" : "К учебному плану";
+  const expectedVersion = diagnosticVersion ?? plan?.revision;
   const { isAuthenticated, userId, isLoading: authLoading } = useAuth();
   const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<ITSubmission | null>(null);
   const idempotencyKey = useRef<string | null>(null);
   const { data, loading, error, refetch } = useQuery(IT_TASK_QUERY, {
-    variables: { id }, fetchPolicy: diagnosticPath ? "no-cache" : undefined,
+    variables: { id }, fetchPolicy: returnPath ? "no-cache" : undefined,
   });
   const [submit, submitState] = useMutation(SUBMIT_IT_TASK_ANSWER);
   const task = data?.itTask;
@@ -205,29 +212,29 @@ export function TaskSolvePage() {
   }
   if (error || !task) {
     return <main className="page-shell panel">
-      {diagnosticPath && <Link to={diagnosticPath}>К диагностике</Link>}
+      {returnPath && <Link to={returnPath}>{returnLabel}</Link>}
       <ErrorMessage message={getErrorMessage(error)} />
     </main>;
   }
-  if (diagnosticPath && task.taskVersionId !== diagnosticVersion) {
+  if (returnPath && task.taskVersionId !== expectedVersion) {
     return <main className="page-shell panel">
-      <Link to={diagnosticPath}>К диагностике</Link>
+      <Link to={returnPath}>{returnLabel}</Link>
       <h1>Версия задачи изменилась</h1>
-      <p>Ответ по новой версии нельзя учесть в этой диагностике.</p>
+      <p>Ответ по новой версии нельзя учесть в этом занятии.</p>
       <Link to={`/tasks/${encodeURIComponent(id)}`}>Открыть задачу для практики</Link>
     </main>;
   }
 
   if (task.taskType === "programming") {
     if (authLoading) return <main className="page-shell panel"><Spinner /></main>;
-    return <ProgrammingTaskSolve diagnosticPath={diagnosticPath} key={`${userId}:${task.id}:${task.taskVersionId}`} task={task} isAuthenticated={isAuthenticated} userId={userId} solveStatus={solveStats} onCodeResult={recordCode} />;
+    return <ProgrammingTaskSolve returnPath={returnPath} returnLabel={returnLabel} key={`${userId}:${task.id}:${task.taskVersionId}`} task={task} isAuthenticated={isAuthenticated} userId={userId} solveStatus={solveStats} onCodeResult={recordCode} />;
   }
 
   return (
     <main className="page-shell solve-layout">
       {solveStats && <TaskSolveStatusBanner stats={solveStats} />}
       <aside className="solve-aside">
-        <Link className="back-link" to={diagnosticPath ?? "/tasks"}>{diagnosticPath ? "← К диагностике" : "← Все задачи"}</Link>
+        <Link className="back-link" to={returnPath ?? "/tasks"}>← {returnPath ? returnLabel : "Все задачи"}</Link>
         <div className="solve-index">IT / {task.versionNumber.toString().padStart(2, "0")}</div>
         <TaskMeta task={task} />
         <p className="solve-hint">
