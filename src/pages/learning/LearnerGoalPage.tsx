@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { getErrorMessage } from "../../api/errors";
+import { learnerStudyPlanPath } from "../../api/learnerStudyPlan";
 import { learnerDiagnosticPath } from "../../api/learnerDiagnostic";
 import type { LearnerOnboardingGoalFragment, LearnerOnboardingQuery } from "../../api/generated";
 import {
@@ -228,6 +229,7 @@ function GoalForm({ initialGoal, availability, elsewhere, onBusy, onAvailability
         disabled={busy || overBudget || titleTooLong || !input.title || !assessments.length}>
         {busy ? "Подождите…" : "Сохранить цель"}
       </button>
+      {goal?.active && !dirty && <Link className="button" to={learnerStudyPlanPath(goal.id)}>Открыть учебный план</Link>}
       {goal?.active && !dirty && <Link className="button" to={learnerDiagnosticPath(goal.id)}>Открыть диагностику</Link>}
       {goal?.active && !dirty && !diagnosticHandled && !diagnostic.loading && !diagnosticFailed &&
           diagnosticStatus !== "skipped" && diagnosticStatus !== "finalized" &&

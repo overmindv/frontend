@@ -21,6 +21,7 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { ComparePage } from "./pages/ComparePage";
 import { Spinner } from "./components/common/Spinner";
 
+const LearnerStudyPlanPage = lazy(() => import("./pages/learning/LearnerStudyPlanPage").then(({ LearnerStudyPlanPage }) => ({ default: LearnerStudyPlanPage })));
 const LearnerDiagnosticPage = lazy(() => import("./pages/learning/LearnerDiagnosticPage").then(({ LearnerDiagnosticPage }) => ({ default: LearnerDiagnosticPage })));
 const LearnerGoalPage = lazy(() => import("./pages/learning/LearnerGoalPage").then(({ LearnerGoalPage }) => ({ default: LearnerGoalPage })));
 const MaterialCatalogPage = lazy(() => import("./pages/materials/MaterialCatalogPage"));
@@ -56,6 +57,7 @@ export function AppRoutes() {
       <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
       <Route path="/tasks" element={<TasksPage />} />
       <Route path="/tasks/:id" element={<TaskSolvePage />} />
+      <Route path="/learning/goal/:goalId/plan" element={<PrivateRoute><Suspense fallback={<Spinner />}><LearnerStudyPlanPage /></Suspense></PrivateRoute>} />
       <Route path="/learning/goal/:goalId/diagnostic" element={<PrivateRoute><Suspense fallback={<Spinner />}><LearnerDiagnosticPage /></Suspense></PrivateRoute>} />
       <Route path="/learning/goal" element={<PrivateRoute><Suspense fallback={<Spinner />}><LearnerGoalPage /></Suspense></PrivateRoute>} />
       <Route path="/practice" element={<PrivateRoute><PracticePage /></PrivateRoute>} />
