@@ -35,6 +35,7 @@ interface TaskFormState {
   statement: string;
   taskType: ITTaskType;
   difficulty: ITTaskDifficulty;
+  estimatedMinutes: string;
   options: EditableOption[];
 }
 
@@ -133,6 +134,7 @@ export function AdminTaskFormPage({ create = false }: { create?: boolean }) {
       statement: task.statement,
       taskType: task.taskType,
       difficulty: task.difficulty,
+      estimatedMinutes: task.estimatedMinutes?.toString() ?? "",
       options: task.options.map((option) => ({
         key: option.id,
         text: option.text,
@@ -267,6 +269,12 @@ export function AdminTaskFormPage({ create = false }: { create?: boolean }) {
               <label className="field"><span>Сложность</span><select value={form.difficulty} onChange={(event) => setForm({ ...form, difficulty: event.target.value as ITTaskDifficulty })}><option value="easy">Начальная</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select></label>
               <label className="field"><span>Тема</span><select value={form.topicId} onChange={(event) => setForm({ ...form, topicId: event.target.value })}><option value="">Без темы</option>{topicsQuery.data?.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></label>
             </div>
+            <label className="field">
+              <span>Примерное время решения, мин</span>
+              <input type="number" min={1} max={1440} step={1} value={form.estimatedMinutes}
+                onChange={(event) => setForm({ ...form, estimatedMinutes: event.target.value })} />
+              <small>Укажите время и тему, чтобы задача могла попасть в учебные планы.</small>
+            </label>
           </div>
         </section>
 
@@ -363,6 +371,7 @@ function emptyTaskForm(): TaskFormState {
     statement: "",
     taskType: "single_choice",
     difficulty: "easy",
+    estimatedMinutes: "",
     options: [{ ...newOption(), isCorrect: true }, newOption()],
   };
 }
@@ -380,6 +389,7 @@ function formInput(form: TaskFormState): ITTaskInput {
     statement: form.statement.trim(),
     taskType: form.taskType,
     difficulty: form.difficulty,
+    estimatedMinutes: form.estimatedMinutes === "" ? null : Number(form.estimatedMinutes),
     options: form.options.map((option) => ({ text: option.text.trim(), isCorrect: option.isCorrect })),
   };
 }
@@ -387,6 +397,9 @@ function formInput(form: TaskFormState): ITTaskInput {
 // validateTaskInput проверяет понятные ограничения до отправки на сервер.
 function validateTaskInput(input: ITTaskInput) {
   if (!input.title || !input.statement) return "Заполните название и условие.";
+  if (input.estimatedMinutes != null && (!Number.isInteger(input.estimatedMinutes) || input.estimatedMinutes < 1 || input.estimatedMinutes > 1440)) {
+    return "Укажите время решения от 1 до 1440 минут.";
+  }
   if (input.taskType === "programming") return input.options.length === 0 ? null : "У programming-задачи не должно быть вариантов ответа.";
   if (input.options.length < 2) return "Добавьте минимум два варианта ответа.";
   if (input.options.some((option) => !option.text)) return "Заполните текст каждого варианта.";

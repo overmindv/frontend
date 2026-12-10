@@ -166,7 +166,7 @@ export const ADMIN_IT_TASKS_QUERY: TypedDocumentNode<Schema.AdminItTasksQuery, S
 
 export const ADMIN_IT_TASK_QUERY: TypedDocumentNode<Schema.AdminItTaskQuery, Schema.AdminItTaskQueryVariables> = gql`
   query AdminITTask($id: ID!) {
-    adminITTask(id: $id) { ...ITTaskFields }
+    adminITTask(id: $id) { ...ITTaskFields estimatedMinutes }
   }
   ${TASK_FIELDS}
 `;
@@ -213,14 +213,14 @@ export const MY_IT_CODE_SUBMISSIONS_QUERY: TypedDocumentNode<Schema.MyItCodeSubm
 
 export const CREATE_IT_TASK: TypedDocumentNode<Schema.CreateItTaskMutation, Schema.CreateItTaskMutationVariables> = gql`
   mutation CreateITTask($input: ITTaskInput!) {
-    createITTask(input: $input) { ...ITTaskFields }
+    createITTask(input: $input) { ...ITTaskFields estimatedMinutes }
   }
   ${TASK_FIELDS}
 `;
 
 export const UPDATE_IT_TASK: TypedDocumentNode<Schema.UpdateItTaskMutation, Schema.UpdateItTaskMutationVariables> = gql`
   mutation UpdateITTask($id: ID!, $input: ITTaskInput!) {
-    updateITTask(id: $id, input: $input) { ...ITTaskFields }
+    updateITTask(id: $id, input: $input) { ...ITTaskFields estimatedMinutes }
   }
   ${TASK_FIELDS}
 `;
