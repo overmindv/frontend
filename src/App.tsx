@@ -9,7 +9,7 @@ export default function App() {
   const location = useLocation();
   const content = useRef<HTMLDivElement>(null);
   // На страницах входа/регистрации сайдбар и глобальный поиск не нужны.
-  const isAuthPage = location.pathname === "/login" || location.pathname === "/register";
+  const isAuthPage = ["/login", "/register", "/account/recovery"].includes(location.pathname);
 
   return (
     <div className={isAuthPage ? "app-frame is-auth" : "app-frame"}>

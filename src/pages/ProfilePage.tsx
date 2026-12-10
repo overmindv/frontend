@@ -29,7 +29,7 @@ export function PublicUserProfilePage() {
 
 // ProfileSettingsPage сохраняет существующую форму редактирования на отдельном маршруте.
 export function ProfileSettingsPage() {
-  return <main className="page-shell settings-page"><header className="page-heading"><div><span className="section-kicker">Профиль</span><h1>Настройки</h1><p>Основная информация аккаунта</p></div></header><Profile /></main>;
+  return <main className="page-shell settings-page"><header className="page-heading"><div><span className="section-kicker">Профиль</span><h1>Настройки</h1><p>Основная информация аккаунта</p></div><Link className="button" to="/account/privacy">Аккаунт и приватность</Link></header><Profile /></main>;
 }
 
 function UserProfile({ userID, own }: { userID: string; own: boolean }) {
