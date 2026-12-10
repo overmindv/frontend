@@ -900,6 +900,48 @@ export type OnboardingDiagnosticStatusQueryVariables = Exact<{
 
 export type OnboardingDiagnosticStatusQuery = { learnerDiagnostic: { goalVersion: number, status: string } };
 
+export type LearningPlanViewFragment = { version: number, timezone: string, weeklyMinutes: number, stale: boolean, blockedReason: string | null, nextStep: number | null, goalDemonstrated: boolean, freshness: { status: string } | null, weeks: Array<{ from: string, through: string, capacityMinutes: number, plannedMinutes: number, items: Array<{ ordinal: number, kind: string, stage: string, topicId: string, resourceId: string, revisionId: string, estimatedMinutes: number, superseded: boolean, skipped: boolean, activityCompletedAt: string | null, assessment: { verdict: string } | null }> }>, unmetOutcomes: Array<{ topicId: string, stage: string, reason: string }> };
+
+export type LearningPlanContextQueryVariables = Exact<{
+  goalId: string;
+}>;
+
+
+export type LearningPlanContextQuery = { learnerGoal: { id: string, title: string, version: number, active: boolean }, learnerProfile: { availability: { version: number } | null } };
+
+export type CurrentLearningPlanQueryVariables = Exact<{
+  goalId: string;
+}>;
+
+
+export type CurrentLearningPlanQuery = { currentLearningPlan: { version: number, timezone: string, weeklyMinutes: number, stale: boolean, blockedReason: string | null, nextStep: number | null, goalDemonstrated: boolean, freshness: { status: string } | null, weeks: Array<{ from: string, through: string, capacityMinutes: number, plannedMinutes: number, items: Array<{ ordinal: number, kind: string, stage: string, topicId: string, resourceId: string, revisionId: string, estimatedMinutes: number, superseded: boolean, skipped: boolean, activityCompletedAt: string | null, assessment: { verdict: string } | null }> }>, unmetOutcomes: Array<{ topicId: string, stage: string, reason: string }> } };
+
+export type GenerateLearningPlanMutationVariables = Exact<{
+  goalId: string;
+  goalVersion: number;
+  availabilityVersion: number;
+  planVersion: number;
+  requestId: string;
+}>;
+
+
+export type GenerateLearningPlanMutation = { generateLearningPlan: { version: number, timezone: string, weeklyMinutes: number, stale: boolean, blockedReason: string | null, nextStep: number | null, goalDemonstrated: boolean, freshness: { status: string } | null, weeks: Array<{ from: string, through: string, capacityMinutes: number, plannedMinutes: number, items: Array<{ ordinal: number, kind: string, stage: string, topicId: string, resourceId: string, revisionId: string, estimatedMinutes: number, superseded: boolean, skipped: boolean, activityCompletedAt: string | null, assessment: { verdict: string } | null }> }>, unmetOutcomes: Array<{ topicId: string, stage: string, reason: string }> } };
+
+export type LearningPlanExplanationQueryVariables = Exact<{
+  goalId: string;
+  planVersion: number;
+}>;
+
+
+export type LearningPlanExplanationQuery = { learningPlanExplanation: { steps: Array<{ ordinal: number, reasons: Array<{ code: string }> }> } };
+
+export type LearningPlanMaterialQueryVariables = Exact<{
+  resourceId: string;
+}>;
+
+
+export type LearningPlanMaterialQuery = { publishedMaterial: { title: string, publishedRevisionId: string | null } | null };
+
 export type MaterialChangeQueryVariables = Exact<{
   id: string;
   includeSource: boolean;
