@@ -2,11 +2,14 @@ import { useQuery } from "@apollo/client";
 import { ArrowLeft, Clock3, GitCommitHorizontal, GitPullRequest } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { MATERIAL_TOPICS_QUERY, PUBLISHED_MATERIAL_QUERY, isMaterialID, materialDate, materialsHref, type PublishedMaterial } from "../../api/materials";
+import { planResourceContext } from "../../api/learningPlanProgress";
+import { learnerStudyPlanPath } from "../../api/learnerStudyPlan";
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { Spinner } from "../../components/common/Spinner";
 import { useAuth } from "../../context/AuthContext";
 import { MaterialAttachments } from "./MaterialAttachments";
 import { MaterialInlinePhotos } from "./MaterialInlinePhotos";
+import { ReadingProgress } from "./ReadingProgress";
 import { MaterialMarkdown } from "./MaterialMarkdown";
 import { MaterialHistory, MaterialRelatedTasks } from "./MaterialReadSections";
 import "./materials.css";
@@ -16,10 +19,10 @@ export default function MaterialReadPage() {
   const [params] = useSearchParams();
   const topic = params.get("topic");
   const cursor = params.get("cursor");
-  return <MaterialReadContent id={id} back={materialsHref(topic, cursor)} key={id} />;
+  return <MaterialReadContent id={id} back={materialsHref(topic, cursor)} plan={planResourceContext(params)} key={id} />;
 }
 
-function MaterialReadContent({ id, back }: { id: string; back: string }) {
+function MaterialReadContent({ id, back, plan }: { id: string; back: string; plan: ReturnType<typeof planResourceContext> }) {
   const { userId } = useAuth();
   const query = useQuery<{ publishedMaterial: PublishedMaterial | null }>(PUBLISHED_MATERIAL_QUERY, {
     variables: { id },
@@ -33,7 +36,7 @@ function MaterialReadContent({ id, back }: { id: string; back: string }) {
   const date = materialDate(material?.publishedAt ?? null);
   const topicIds = material?.learning?.topicIds.filter(isMaterialID) ?? [];
   const topics = useQuery<{ topics: { id: string; title: string }[] }>(MATERIAL_TOPICS_QUERY, { skip: !valid || !topicIds.length });
-  const backLink = <Link className="back-link material-back" to={back}><ArrowLeft size={15} aria-hidden="true" /> Материалы</Link>;
+  const backLink = <Link className="back-link material-back" to={plan ? learnerStudyPlanPath(plan.goalId) : back}><ArrowLeft size={15} aria-hidden="true" /> {plan ? "К учебному плану" : "Материалы"}</Link>;
 
   if (query.loading) return <main className="page-shell material-reader">{backLink}<div className="content-state">
     <Spinner label="Открываем материал" />
@@ -81,6 +84,10 @@ function MaterialReadContent({ id, back }: { id: string; back: string }) {
             : <p>Группа фото недоступна</p>;
         }} />
         <MaterialAttachments files={material.attachments} publication={publication} key={revision.id} />
+        {plan && userId && (plan.revision === revision.id
+          ? <ReadingProgress key={`${userId}:${plan.goalId}:${plan.planVersion}:${plan.ordinal}:${revision.id}`}
+              actor={userId} materialId={material.id} revisionId={revision.id} goalId={plan.goalId} planVersion={plan.planVersion} ordinal={plan.ordinal} />
+          : <p role="status">Версия материала изменилась. Обновите учебный план, чтобы учесть чтение.</p>)}
       </article>
       {showAside && <aside className="material-aside">
         {topicIds[0] && <MaterialRelatedTasks topicId={topicIds[0]} />}
