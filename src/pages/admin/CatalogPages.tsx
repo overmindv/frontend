@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ADD_PREREQUISITE,
@@ -380,11 +380,11 @@ export function CourseFormPage({ create = false }: { create?: boolean }) {
   const [programID, setProgramID] = useState("");
 
   useEffect(() => {
-    if (!item || programID) return;
+    if (!item) return;
     const nextProgramID = item.programId ?? "";
     setProgramID(nextProgramID);
     setUniversityID(universityIDForProgram(nextProgramID, programs.data?.programs ?? []));
-  }, [item, programID, programs.data?.programs]);
+  }, [item, programs.data?.programs]);
 
   const filteredPrograms = (programs.data?.programs ?? []).filter(
     (programItem) => !universityID || programItem.universityId === universityID,
@@ -545,14 +545,14 @@ export function TopicFormPage({ create = false }: { create?: boolean }) {
   const [parentTopicID, setParentTopicID] = useState("");
 
   useEffect(() => {
-    if (!item || courseID) return;
+    if (!item) return;
     const nextCourseID = item.courseId ?? "";
     const nextProgramID = programIDForCourse(nextCourseID, courses.data?.courses ?? []);
     setCourseID(nextCourseID);
     setProgramID(nextProgramID);
     setUniversityID(universityIDForProgram(nextProgramID, programs.data?.programs ?? []));
     setParentTopicID(item.parentTopicId ?? "");
-  }, [courseID, courses.data?.courses, item, programs.data?.programs]);
+  }, [courses.data?.courses, item, programs.data?.programs]);
 
   const filteredPrograms = (programs.data?.programs ?? []).filter(
     (programItem) => !universityID || programItem.universityId === universityID,
@@ -759,14 +759,19 @@ function RelationSelect({
   const initialID = value ?? defaultValue ?? "";
   const [internalID, setInternalID] = useState(initialID);
   const selectedID = value === undefined ? internalID : value;
-  const selectedItem = items.find((item) => item.id === selectedID);
-  const [query, setQuery] = useState(selectedItem?.label ?? "");
+  const selectedLabel = items.find((item) => item.id === selectedID)?.label ?? "";
+  const [query, setQuery] = useState(selectedLabel);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const unmatched = query !== "" && !items.some((item) => item.label === query);
+  const validationMessage = unmatched ? "Выберите запись из списка или очистите поле." : "";
 
   useEffect(() => {
-    const match = items.find((item) => item.id === selectedID);
-    if (match) setQuery(match.label);
-    else if (!selectedID) setQuery("");
-  }, [items, selectedID]);
+    setQuery(selectedLabel);
+  }, [selectedID, selectedLabel]);
+
+  useEffect(() => {
+    searchInput.current?.setCustomValidity(validationMessage);
+  }, [validationMessage]);
 
   const setSelected = (nextID: string) => {
     if (onChange) onChange(nextID);
@@ -778,9 +783,24 @@ function RelationSelect({
     <label className="field">
       <span>{label}</span>
       <input name={name} type="hidden" value={selectedID} />
-      <input list={`${name}-suggestions`} onChange={(event) => { const nextQuery = event.target.value; setQuery(nextQuery); const match = items.find((item) => item.label === nextQuery); setSelected(match?.id ?? ""); }} placeholder={emptyLabel} value={query} />
+      <input
+        ref={searchInput}
+        list={`${name}-suggestions`}
+        aria-describedby={unmatched ? `${name}-validation` : undefined}
+        onChange={(event) => {
+          const nextQuery = event.target.value;
+          setQuery(nextQuery);
+          const match = items.find((item) => item.label === nextQuery);
+          const nextID = match?.id ?? (nextQuery === "" ? "" : selectedID);
+          if (nextID !== selectedID) setSelected(nextID);
+        }}
+        placeholder={emptyLabel}
+        value={query}
+      />
       <datalist id={`${name}-suggestions`}>{items.map((item) => <option key={item.id} value={item.label} />)}</datalist>
-      {query.trim() && !items.some((item) => item.label.toLocaleLowerCase("ru") === query.trim().toLocaleLowerCase("ru")) && createPath && <small>Совпадений нет. <Link className="text-link" to={createPath}>Создать новый элемент</Link></small>}
+      {unmatched && <small id={`${name}-validation`}>
+        {validationMessage} {createPath && <Link className="text-link" to={createPath}>Создать новый элемент</Link>}
+      </small>}
     </label>
   );
 }
