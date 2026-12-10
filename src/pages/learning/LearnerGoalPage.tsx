@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@apollo/client";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { getErrorMessage } from "../../api/errors";
+import { learnerDiagnosticPath } from "../../api/learnerDiagnostic";
 import type { LearnerOnboardingGoalFragment, LearnerOnboardingQuery } from "../../api/generated";
 import {
   CREATE_LEARNER_GOAL_MUTATION, LEARNER_DIAGNOSTIC_STATUS_QUERY, LEARNER_ONBOARDING_QUERY, LEARNER_TOPIC_NAME_QUERY,
@@ -227,6 +228,7 @@ function GoalForm({ initialGoal, availability, elsewhere, onBusy, onAvailability
         disabled={busy || overBudget || titleTooLong || !input.title || !assessments.length}>
         {busy ? "Подождите…" : "Сохранить цель"}
       </button>
+      {goal?.active && !dirty && <Link className="button" to={learnerDiagnosticPath(goal.id)}>Открыть диагностику</Link>}
       {goal?.active && !dirty && !diagnosticHandled && !diagnostic.loading && !diagnosticFailed &&
           diagnosticStatus !== "skipped" && diagnosticStatus !== "finalized" &&
         <button className="button" type="button" disabled={busy} onClick={() => {
@@ -322,6 +324,6 @@ function TopicPicker({ assessments, onChange }: { assessments: Goal["selfAssessm
 }
 
 function TopicName({ id, title, position }: { id: string; title?: string; position: number }) {
-  const { data } = useQuery(LEARNER_TOPIC_NAME_QUERY, { variables: { id }, skip: Boolean(title) });
+  const { data } = useQuery(LEARNER_TOPIC_NAME_QUERY, { variables: { id }, skip: Boolean(title), fetchPolicy: "no-cache" });
   return <>{title ?? data?.topic.title ?? `Тема ${position}`}</>;
 }
