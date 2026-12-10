@@ -6,7 +6,7 @@ import { SAVED_PLAN, REMOVE_PLAN_TASK, MARK_MATERIAL, SHARE_PLAN, REFRESH_PLAN, 
 
 export function SavedPlanPage() {
  const { id = "" } = useParams(); const auth = useAuth();
- if (auth.isLoading) return <main className="page-shell"><p>Загружаем…</p></main>;
+ if (auth.isLoading) return <main className="page-shell"><p role="status">Загружаем…</p></main>;
  return <PlanDetail key={`${id}:${auth.userId ?? "guest"}`} id={id} authenticated={auth.isAuthenticated} />;
 }
 function PlanDetail({ id, authenticated }: { id: string; authenticated: boolean }) {
