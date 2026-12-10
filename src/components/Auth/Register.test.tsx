@@ -74,3 +74,30 @@ test("регистрирует пользователя и автоматиче�
   // Токен остаётся в httpOnly cookie и не попадает в localStorage.
   expect(localStorage.getItem("ovm_session")).toBeNull();
 });
+
+test("подсказывает сложность пароля без изменения правил регистрации", async () => {
+  const user = userEvent.setup();
+  render(
+    <MockedProvider mocks={[meMock(null)]}>
+      <MemoryRouter>
+        <AuthProvider><Register /></AuthProvider>
+      </MemoryRouter>
+    </MockedProvider>,
+  );
+
+  const password = screen.getByLabelText(/Пароль/);
+  await user.type(password, "lowercase");
+  expect(password).toHaveAccessibleDescription(/Сложность пароля: низкая/);
+
+  await user.clear(password);
+  await user.type(password, "Lowercase1");
+  expect(password).toHaveAccessibleDescription(/Сложность пароля: средняя/);
+
+  await user.clear(password);
+  await user.type(password, "Long-Password42");
+  expect(password).toHaveAccessibleDescription(/Сложность пароля: высокая/);
+  expect(password).toHaveAttribute("minlength", "8");
+
+  await user.clear(password);
+  expect(password).toHaveAccessibleDescription("Минимум 8 символов.");
+});
