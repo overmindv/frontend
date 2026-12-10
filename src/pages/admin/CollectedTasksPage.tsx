@@ -149,13 +149,19 @@ export function CollectedTasksPage() {
       </section>
     )}
     <section className="panel">
-      <div className="section-heading"><div><h2>Очередь модерации</h2></div><div className="inline-form"><label className="field"><span>Статус</span><select value={status} onChange={(event) => { setStatus(event.target.value as TaskCandidateStatus | ""); setOffset(0); }}><option value="">Все</option><option value="pending">Ожидают</option><option value="approved">Одобрены</option><option value="rejected">Отклонены</option></select></label><label className="field"><span>Источник</span><select value={sourceId} onChange={(event) => { setSourceId(event.target.value); setOffset(0); }}><option value="">Все</option><option value="codeforces">Codeforces</option><option value="leetcode">LeetCode</option><option value="coderun">CodeRun</option>{sources.data?.taskCollectionSources.telegramChannels.map((channel) => <option key={channel} value={`telegram:${channel}`}>@{channel}</option>)}</select></label><label className="field"><span>Список задач</span><select value={listId} onChange={(event) => chooseList(event.target.value)}><option value="">Все</option>{lists.data?.problemLists.items.map((item: ProblemList) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div></div>
+      <div className="section-heading"><div><h2>Очередь модерации</h2></div><div className="inline-form"><label className="field"><span>Статус</span><select value={status} onChange={(event) => { setStatus(event.target.value as TaskCandidateStatus | ""); setOffset(0); }}><option value="">Все</option><option value="pending">Требуют проверки</option><option value="approved">Одобрены</option><option value="rejected">Отклонены</option></select></label><label className="field"><span>Источник</span><select value={sourceId} onChange={(event) => { setSourceId(event.target.value); setOffset(0); }}><option value="">Все</option><option value="codeforces">Codeforces</option><option value="leetcode">LeetCode</option><option value="coderun">CodeRun</option>{sources.data?.taskCollectionSources.telegramChannels.map((channel) => <option key={channel} value={`telegram:${channel}`}>@{channel}</option>)}</select></label><label className="field"><span>Список задач</span><select value={listId} onChange={(event) => chooseList(event.target.value)}><option value="">Все</option>{lists.data?.problemLists.items.map((item: ProblemList) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div></div>
       {candidates.error && <ErrorMessage message={getErrorMessage(candidates.error)} />}
-      {candidates.loading && !candidates.data ? <Spinner label="Загружаем кандидатов…" /> : <div className="catalog-list">{items.map((candidate) => <article className="catalog-row" key={candidate.id}><div><strong>{candidate.title}</strong><p>{candidate.sourceName || candidate.sourceId} · revision {candidate.revision}{candidate.problemListId ? ` · ${lists.data?.problemLists.items.find((item: ProblemList) => item.id === candidate.problemListId)?.name ?? "список задач"}` : ""}</p></div><span className="status-tag">{candidate.status}</span><Link className="button button--ghost" to={`/admin/collected-tasks/${candidate.id}`}>Открыть</Link></article>)}</div>}
+      {candidates.loading && !candidates.data ? <Spinner label="Загружаем кандидатов…" /> : <div className="catalog-list">{items.map((candidate) => <article className="catalog-row" key={candidate.id}><div><strong>{candidate.title}</strong><p>{candidate.sourceName || candidate.sourceId} · revision {candidate.revision}{candidate.problemListId ? ` · ${lists.data?.problemLists.items.find((item: ProblemList) => item.id === candidate.problemListId)?.name ?? "список задач"}` : ""}</p></div><span className="status-tag">{candidateStatusLabels[candidate.status]}</span><Link className="button button--ghost" to={`/admin/collected-tasks/${candidate.id}`}>Открыть</Link></article>)}</div>}
       <nav className="pagination"><button className="button button--ghost" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - pageSize))}>← Назад</button><span>Страница {Math.floor(offset / pageSize) + 1}</span><button className="button button--ghost" disabled={items.length < pageSize} onClick={() => setOffset(offset + pageSize)}>Дальше →</button></nav>
     </section>
   </main>;
 }
+
+const candidateStatusLabels: Record<TaskCandidateStatus, string> = {
+  pending: "Требует проверки",
+  approved: "Одобрена",
+  rejected: "Отклонена",
+};
 
 // CandidateEditorPage редактирует pending-кандидата и передаёт полную revision на approve.
 export function CandidateEditorPage() {
@@ -172,23 +178,33 @@ export function CandidateEditorPage() {
 
   useEffect(() => {
     if (!candidate) return;
-    setForm({ expectedRevision: candidate.revision, topicId: candidate.topicId, title: candidate.title, statement: candidate.statement, difficulty: candidate.difficulty, tags: candidate.tags, examples: candidate.examples, constraints: candidate.constraints });
+    setForm({ expectedRevision: candidate.revision, topicId: candidate.topicId, title: candidate.title, statement: candidate.statement, difficulty: candidate.difficulty, tags: candidate.tags, examples: candidate.examples.map(({ input, output, explanation }) => ({ input, output, explanation })), constraints: candidate.constraints });
   }, [candidate]);
 
   if (!isAdmin) return <Denied />;
   if (candidateQuery.loading && !candidate) return <main className="page-shell panel"><Spinner label="Открываем кандидата…" /></main>;
   if (candidateQuery.error || !candidate || !form) return <main className="page-shell panel"><ErrorMessage message={getErrorMessage(candidateQuery.error)} /></main>;
 
+  const missingStatement = form.statement.trim() === "";
+  const incomplete = form.title.trim() === "" || missingStatement;
   const mutationError = updateState.error ?? approveState.error ?? rejectState.error;
   const save = async () => { const result = await update({ variables: { id, input: form } }); if (result.data?.updateTaskCandidate) setForm({ ...form, expectedRevision: result.data.updateTaskCandidate.revision }); await candidateQuery.refetch(); };
   const createDraft = async () => { await approve({ variables: { id, input: form } }); navigate("/admin/collected-tasks"); };
   const rejectCandidate = async () => { await reject({ variables: { id, expectedRevision: form.expectedRevision, reason: "Отклонено администратором" } }); navigate("/admin/collected-tasks"); };
 
-  return <main className="page-shell catalog"><Link className="back-link" to="/admin/collected-tasks">← К очереди</Link><section className="panel"><header className="section-heading"><div><span className="eyebrow">{candidate.sourceName || candidate.sourceId}</span><h1>Редактор кандидата</h1></div><span className="status-tag">{candidate.status} · rev {candidate.revision}</span></header><p><a href={candidate.sourceUrl} target="_blank" rel="noreferrer">Оригинал ↗</a> · provenance не изменяется</p>
+  return <main className="page-shell catalog"><Link className="back-link" to="/admin/collected-tasks">← К очереди</Link><section className="panel"><header className="section-heading"><div><span className="eyebrow">{candidate.sourceName || candidate.sourceId}</span><h1>Редактор кандидата</h1></div><span className="status-tag">{candidateStatusLabels[candidate.status]}</span></header><p><a href={candidate.sourceUrl} target="_blank" rel="noreferrer">Оригинал ↗</a></p>
+    {missingStatement && <p>Условие не загрузилось. Добавьте его по ссылке на оригинал.</p>}
     <div className="entity-form"><label className="field"><span>Тема</span><select value={form.topicId ?? ""} onChange={(event) => setForm({ ...form, topicId: event.target.value || null })}><option value="">Без темы</option>{topics.data?.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.title}</option>)}</select></label><label className="field"><span>Название</span><input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label><label className="field"><span>Условие</span><textarea rows={14} value={form.statement} onChange={(event) => setForm({ ...form, statement: event.target.value })} /></label><label className="field"><span>Сложность</span><select value={form.difficulty} onChange={(event) => setForm({ ...form, difficulty: event.target.value as ITTaskDifficulty })}><option value="easy">Начальная</option><option value="medium">Средняя</option><option value="hard">Сложная</option></select></label><label className="field"><span>Теги через запятую</span><input value={form.tags.join(", ")} onChange={(event) => setForm({ ...form, tags: splitCSV(event.target.value) })} /></label><label className="field"><span>Ограничения — по одному в строке</span><textarea rows={4} value={form.constraints.join("\n")} onChange={(event) => setForm({ ...form, constraints: splitLines(event.target.value) })} /></label><ExamplesEditor examples={form.examples} onChange={(examples) => setForm({ ...form, examples })} />
       {mutationError && <><ErrorMessage message={`${getErrorMessage(mutationError)} Возможно, revision устарела.`} /><button className="button button--ghost" onClick={() => void candidateQuery.refetch()}>Загрузить актуальную revision</button></>}
-      <p>Одобрение создаст черновик задачи. Публикация станет доступна после проверки темы, тестов и эталонного решения.</p>
-      <div className="inline-form"><button className="button" disabled={candidate.status !== "pending" || updateState.loading} onClick={() => void save()}>Сохранить</button><button className="button button--primary" disabled={candidate.status !== "pending" || approveState.loading} onClick={() => void createDraft()}>Одобрить и создать черновик</button><button className="button button--ghost" disabled={candidate.status !== "pending" || rejectState.loading} onClick={() => void rejectCandidate()}>Отклонить</button></div>
+      {candidate.status === "pending" && <div>
+        <h2>Перед публикацией</h2>
+        <ul>
+          <li>Сверьте условие с оригиналом и укажите тему.</li>
+          <li>Выберите поддерживаемый язык и способ проверки, например ввод и вывод или SQLite.</li>
+          <li>Добавьте тесты и проверьте на них эталонное решение в черновике. Примеры из источника показывают ожидаемый результат и не засчитываются как тесты.</li>
+        </ul>
+      </div>}
+      <div className="inline-form"><button className="button" disabled={candidate.status !== "pending" || incomplete || updateState.loading} onClick={() => void save()}>Сохранить</button><button className="button button--primary" disabled={candidate.status !== "pending" || incomplete || approveState.loading} onClick={() => void createDraft()}>Одобрить и создать черновик</button><button className="button button--ghost" disabled={candidate.status !== "pending" || rejectState.loading} onClick={() => void rejectCandidate()}>Отклонить</button></div>
     </div></section></main>;
 }
 
