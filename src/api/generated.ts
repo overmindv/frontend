@@ -803,6 +803,47 @@ export type FeedQueryVariables = Exact<{
 
 export type FeedQuery = { feed: { limit: number, offset: number, items: Array<{ id: string, kind: FeedKind, title: string, text: string, href: string, actorUserId: string, occurredAt: string }> } };
 
+export type LearningDiagnosticSessionFragment = { id: string, goalVersion: number, status: string, estimatedMinutes: number, expiresAt: string, tasks: Array<{ taskId: string, taskVersionId: string, topicId: string, estimatedMinutes: number }>, report: { assigned: number, assessed: number, topics: Array<{ topicId: string, assessed: number, observation: string, uncertainty: string }>, outcomes: Array<{ taskId: string }> } | null };
+
+export type LearningDiagnosticGoalQueryVariables = Exact<{
+  goalId: string;
+}>;
+
+
+export type LearningDiagnosticGoalQuery = { learnerGoal: { id: string, title: string, version: number, active: boolean } };
+
+export type LearningDiagnosticSessionQueryVariables = Exact<{
+  goalId: string;
+}>;
+
+
+export type LearningDiagnosticSessionQuery = { learnerDiagnostic: { id: string, goalVersion: number, status: string, estimatedMinutes: number, expiresAt: string, tasks: Array<{ taskId: string, taskVersionId: string, topicId: string, estimatedMinutes: number }>, report: { assigned: number, assessed: number, topics: Array<{ topicId: string, assessed: number, observation: string, uncertainty: string }>, outcomes: Array<{ taskId: string }> } | null } };
+
+export type StartLearningDiagnosticMutationVariables = Exact<{
+  goalId: string;
+  goalVersion: number;
+}>;
+
+
+export type StartLearningDiagnosticMutation = { startLearnerDiagnostic: { id: string, goalVersion: number, status: string, estimatedMinutes: number, expiresAt: string, tasks: Array<{ taskId: string, taskVersionId: string, topicId: string, estimatedMinutes: number }>, report: { assigned: number, assessed: number, topics: Array<{ topicId: string, assessed: number, observation: string, uncertainty: string }>, outcomes: Array<{ taskId: string }> } | null } };
+
+export type FinalizeLearningDiagnosticMutationVariables = Exact<{
+  goalId: string;
+  goalVersion: number;
+  sessionId: string;
+  allowPartial: boolean;
+}>;
+
+
+export type FinalizeLearningDiagnosticMutation = { finalizeLearnerDiagnostic: { id: string, goalVersion: number, status: string, estimatedMinutes: number, expiresAt: string, tasks: Array<{ taskId: string, taskVersionId: string, topicId: string, estimatedMinutes: number }>, report: { assigned: number, assessed: number, topics: Array<{ topicId: string, assessed: number, observation: string, uncertainty: string }>, outcomes: Array<{ taskId: string }> } | null } };
+
+export type LearningDiagnosticTaskQueryVariables = Exact<{
+  taskId: string;
+}>;
+
+
+export type LearningDiagnosticTaskQuery = { itTask: { title: string, taskVersionId: string } };
+
 export type LearnerOnboardingGoalFragment = { id: string, title: string, templateVersion: string, targetTopics: Array<string>, deadline: string, weeklyMinutes: number, active: boolean, languages: Array<string>, formats: Array<string>, version: number, selfAssessments: Array<{ topicId: string, level: string }> };
 
 export type LearnerOnboardingQueryVariables = Exact<{ [key: string]: never; }>;
