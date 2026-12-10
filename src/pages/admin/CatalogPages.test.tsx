@@ -2,10 +2,10 @@ import { MockedProvider } from "@apollo/client/testing";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { CREATE_TOPIC, TOPICS_QUERY, type Topic } from "../../api/catalog";
+import { CREATE_TOPIC, PROGRAM_QUERY, TOPICS_QUERY, UNIVERSITIES_QUERY, type Topic } from "../../api/catalog";
 import { AuthProvider } from "../../context/AuthContext";
 import { meMock } from "../../test/authMocks";
-import { TopicsPage } from "./CatalogPages";
+import { ProgramFormPage, TopicsPage } from "./CatalogPages";
 
 test.each([
   ["/admin/catalog/topics", null],
@@ -56,4 +56,43 @@ test.each([
   expect(await screen.findByRole("link", { name: /Бинарный поиск/ })).toHaveAttribute(
     "href", "/admin/catalog/topics/binary-search",
   );
+});
+
+test("несовпадающий поиск университета не снимает существующую привязку", async () => {
+  const user = userEvent.setup();
+  const university = {
+    __typename: "University", id: "uni", name: "Университет", shortName: "", city: "", country: "",
+    websiteUrl: "", logoFileId: null, status: "active", createdAt: "", updatedAt: "",
+  };
+  const program = {
+    __typename: "Program", id: "program", universityId: university.id, name: "Программа",
+    shortName: "", faculty: "", degreeLevel: "other", startYear: null, status: "active",
+    createdAt: "", updatedAt: "",
+  };
+
+  render(
+    <MockedProvider mocks={[
+      meMock({ id: "admin", isAdmin: true, isSuperuser: false }),
+      { request: { query: PROGRAM_QUERY, variables: { id: program.id } }, result: { data: { program } } },
+      { request: { query: UNIVERSITIES_QUERY, variables: { search: "" } }, result: { data: { universities: [university] } } },
+    ]}>
+      <MemoryRouter initialEntries={["/admin/catalog/programs/program"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/admin/catalog/programs/:id" element={<ProgramFormPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </MockedProvider>,
+  );
+
+  const input = await screen.findByPlaceholderText("Без университета");
+  expect(input).toHaveValue(university.name);
+  await user.type(input, " неизвестный");
+  expect(input).toBeInvalid();
+  expect(input.closest("label")?.querySelector('input[name="universityId"]')).toHaveValue(university.id);
+
+  await user.clear(input);
+  expect(input).toBeValid();
+  expect(input.closest("label")?.querySelector('input[name="universityId"]')).toHaveValue("");
 });
