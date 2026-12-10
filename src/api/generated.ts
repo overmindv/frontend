@@ -212,6 +212,28 @@ export type ItTaskType =
   | 'programming'
   | 'single_choice';
 
+export type LearnerAvailabilityInput = {
+  timezone: string;
+  weeklyMinutes: number;
+};
+
+export type LearnerGoalInput = {
+  active: boolean;
+  deadline?: string | null | undefined;
+  formats: Array<string>;
+  languages: Array<string>;
+  selfAssessments: Array<LearnerSelfAssessmentInput>;
+  targetTopics: Array<string>;
+  templateVersion?: string | null | undefined;
+  title: string;
+  weeklyMinutes: number;
+};
+
+export type LearnerSelfAssessmentInput = {
+  level: string;
+  topicId: string;
+};
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -780,6 +802,62 @@ export type FeedQueryVariables = Exact<{
 
 
 export type FeedQuery = { feed: { limit: number, offset: number, items: Array<{ id: string, kind: FeedKind, title: string, text: string, href: string, actorUserId: string, occurredAt: string }> } };
+
+export type LearnerOnboardingGoalFragment = { id: string, title: string, templateVersion: string, targetTopics: Array<string>, deadline: string, weeklyMinutes: number, active: boolean, languages: Array<string>, formats: Array<string>, version: number, selfAssessments: Array<{ topicId: string, level: string }> };
+
+export type LearnerOnboardingQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LearnerOnboardingQuery = { learnerProfile: { availability: { weeklyMinutes: number, timezone: string, version: number } | null }, learnerGoals: Array<{ id: string, title: string, templateVersion: string, targetTopics: Array<string>, deadline: string, weeklyMinutes: number, active: boolean, languages: Array<string>, formats: Array<string>, version: number, selfAssessments: Array<{ topicId: string, level: string }> }> };
+
+export type LearnerTopicNameQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type LearnerTopicNameQuery = { topic: { title: string } };
+
+export type SaveOnboardingAvailabilityMutationVariables = Exact<{
+  input: LearnerAvailabilityInput;
+  expectedVersion: number;
+  requestId: string;
+}>;
+
+
+export type SaveOnboardingAvailabilityMutation = { saveLearnerProfile: { availability: { weeklyMinutes: number, timezone: string, version: number } | null } };
+
+export type CreateOnboardingGoalMutationVariables = Exact<{
+  input: LearnerGoalInput;
+  requestId: string;
+}>;
+
+
+export type CreateOnboardingGoalMutation = { createLearnerGoal: { id: string, title: string, templateVersion: string, targetTopics: Array<string>, deadline: string, weeklyMinutes: number, active: boolean, languages: Array<string>, formats: Array<string>, version: number, selfAssessments: Array<{ topicId: string, level: string }> } };
+
+export type UpdateOnboardingGoalMutationVariables = Exact<{
+  id: string;
+  input: LearnerGoalInput;
+  expectedVersion: number;
+  requestId: string;
+}>;
+
+
+export type UpdateOnboardingGoalMutation = { updateLearnerGoal: { id: string, title: string, templateVersion: string, targetTopics: Array<string>, deadline: string, weeklyMinutes: number, active: boolean, languages: Array<string>, formats: Array<string>, version: number, selfAssessments: Array<{ topicId: string, level: string }> } };
+
+export type SkipOnboardingDiagnosticMutationVariables = Exact<{
+  goalId: string;
+  goalVersion: number;
+}>;
+
+
+export type SkipOnboardingDiagnosticMutation = { skipLearnerDiagnostic: { status: string } };
+
+export type OnboardingDiagnosticStatusQueryVariables = Exact<{
+  goalId: string;
+}>;
+
+
+export type OnboardingDiagnosticStatusQuery = { learnerDiagnostic: { goalVersion: number, status: string } };
 
 export type MaterialChangeQueryVariables = Exact<{
   id: string;

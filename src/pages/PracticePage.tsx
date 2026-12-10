@@ -164,6 +164,7 @@ export function PracticePage() {
         <p>Выберите цель и комфортный темп. Построим маршрут занятий с учётом ваших решений и необходимой базы.</p>
       </div>
     </header>
+    <p><Link className="button" to="/learning/goal">Настроить учебную цель</Link></p>
     <GoalLearningPlanner />
     <h2>Или выберите темы вручную</h2>
     <form className="practice-form" onSubmit={submit}>
