@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "@apollo/client";
 import { Link, useNavigate } from "react-router-dom";
 import { REGISTER_MUTATION } from "../../api/mutations";
@@ -18,9 +18,23 @@ const initialForm = {
   phone: "",
 };
 
+function passwordComplexity(password: string): string {
+  const length = [...password].length;
+  const mixedCase = /\p{Lu}/u.test(password) && /\p{Ll}/u.test(password);
+  const number = /\p{Nd}/u.test(password);
+  const symbol = /[\p{P}\p{S}]/u.test(password);
+  const variety = Number(mixedCase) + Number(number) + Number(symbol);
+
+  if (length >= 12 && variety === 3) return "высокая";
+  if (length >= 16 || (length >= 8 && variety >= 2)) return "средняя";
+  return "низкая";
+}
+
 export function Register() {
   const navigate = useNavigate();
   const { signIn } = useAuth();
+  const passwordHintId = useId();
+  const passwordLabelId = useId();
   const [form, setForm] = useState(initialForm);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [register, { loading }] = useMutation(REGISTER_MUTATION);
@@ -65,9 +79,21 @@ export function Register() {
           <input autoComplete="email" name="email" onChange={(event) => updateField("email", event.target.value)} placeholder="you@example.com" required type="email" value={form.email} />
         </label>
         <label className="field field--full">
-          <span>Пароль</span>
-          <input autoComplete="new-password" minLength={8} name="password" onChange={(event) => updateField("password", event.target.value)} required type="password" value={form.password} />
-          <small>Минимум 8 символов.</small>
+          <span id={passwordLabelId}>Пароль</span>
+          <input
+            aria-describedby={passwordHintId}
+            aria-labelledby={passwordLabelId}
+            autoComplete="new-password"
+            minLength={8}
+            name="password"
+            onChange={(event) => updateField("password", event.target.value)}
+            required
+            type="password"
+            value={form.password}
+          />
+          <small aria-live="polite" id={passwordHintId}>
+            Минимум 8 символов.{form.password && ` Сложность пароля: ${passwordComplexity(form.password)}.`}
+          </small>
         </label>
         <label className="field">
           <span>Имя</span>
