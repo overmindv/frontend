@@ -531,6 +531,52 @@ export type UpdateUserInput = {
   username?: string | null | undefined;
 };
 
+export type RequestRecoveryMutationVariables = Exact<{
+  email: string;
+}>;
+
+
+export type RequestRecoveryMutation = { requestAccountRecovery: boolean };
+
+export type ResetPasswordMutationVariables = Exact<{
+  token: string;
+  password: string;
+}>;
+
+
+export type ResetPasswordMutation = { resetAccountPassword: boolean };
+
+export type StartPrivacyRequestMutationVariables = Exact<{
+  password: string;
+  deleteAccount: boolean;
+}>;
+
+
+export type StartPrivacyRequestMutation = { export?: { receipt: string, request: { id: string, kind: string, state: string } }, deletion?: { receipt: string, request: { id: string, kind: string, state: string } } };
+
+export type ConfirmPrivacyRequestMutationVariables = Exact<{
+  id: string;
+  receipt: string;
+}>;
+
+
+export type ConfirmPrivacyRequestMutation = { confirmPrivacyRequest: { id: string, kind: string, state: string } };
+
+export type PrivacyRequestStatusQueryVariables = Exact<{
+  id: string;
+  receipt: string;
+}>;
+
+
+export type PrivacyRequestStatusQuery = { privacyRequest: { id: string, kind: string, state: string } };
+
+export type DownloadAccountExportQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type DownloadAccountExportQuery = { accountExport: { profile: { id: string, email: string, username: string, firstName: string, lastName: string, birthDate: string | null, phone: string | null, avatarFileId: string | null, timezone: string, locale: string, publicName: boolean, leaderboardVisible: boolean, createdAt: string }, services: Array<{ owner: string, pages: Array<{ userId: string, watermark: string, nextCursor: string | null, records: Array<{ userId: string, id: string, kind: string, occurredAt: string, resourceId: string | null, title: string | null, text: string | null, result: string | null }> }> }> } };
+
 export type AdminUsersQueryVariables = Exact<{
   search?: string | null | undefined;
 }>;
