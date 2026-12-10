@@ -61,7 +61,7 @@ export const ACKNOWLEDGE_COLLECTION_JOB: TypedDocumentNode<Schema.AcknowledgeTas
 
 const PROBLEM_LIST_FIELDS = gql`
   fragment ProblemListFields on ProblemList {
-    id name sourceId sourceUrl memberCount pendingCandidates createdAt updatedAt
+    id name sourceId sourceUrl truncated memberCount pendingCandidates createdAt updatedAt
   }
 `;
 

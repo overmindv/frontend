@@ -784,21 +784,21 @@ export type AcknowledgeTaskCollectionJobMutationVariables = Exact<{
 
 export type AcknowledgeTaskCollectionJobMutation = { acknowledgeTaskCollectionJob: boolean };
 
-export type ProblemListFieldsFragment = { id: string, name: string, sourceId: string, sourceUrl: string, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string };
+export type ProblemListFieldsFragment = { id: string, name: string, sourceId: string, sourceUrl: string, truncated: boolean, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string };
 
 export type ProblemListsQueryVariables = Exact<{
   pagination?: PaginationInput | null | undefined;
 }>;
 
 
-export type ProblemListsQuery = { problemLists: { limit: number, offset: number, items: Array<{ id: string, name: string, sourceId: string, sourceUrl: string, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string }> } };
+export type ProblemListsQuery = { problemLists: { limit: number, offset: number, items: Array<{ id: string, name: string, sourceId: string, sourceUrl: string, truncated: boolean, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string }> } };
 
 export type ProblemListQueryVariables = Exact<{
   id: string;
 }>;
 
 
-export type ProblemListQuery = { problemList: { id: string, name: string, sourceId: string, sourceUrl: string, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string, members: Array<{ taskId: string, title: string, difficulty: ItTaskDifficulty, status: ItTaskStatus }> } };
+export type ProblemListQuery = { problemList: { id: string, name: string, sourceId: string, sourceUrl: string, truncated: boolean, memberCount: number, pendingCandidates: number, createdAt: string, updatedAt: string, members: Array<{ taskId: string, title: string, difficulty: ItTaskDifficulty, status: ItTaskStatus }> } };
 
 export type TaskCandidatesQueryVariables = Exact<{
   filter?: TaskCandidateFilter | null | undefined;
