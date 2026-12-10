@@ -375,3 +375,13 @@ test("ошибка подготовки исходника показывает 
   expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось выполнить действие. Попробуйте ещё раз.");
   expect(screen.queryByText("private filesystem detail")).not.toBeInTheDocument();
 });
+
+test("редактор продолжает отступ и оставляет Tab для перехода к следующему полю", async () => {
+  const user = userEvent.setup();
+  render(<MockedProvider mocks={[]}><MemoryRouter><ProgrammingTaskSolve task={programmingTask as ITTask} isAuthenticated /></MemoryRouter></MockedProvider>);
+  const editor = screen.getByRole("textbox", { name: "Код решения" });
+  await user.type(editor, "if True:{Enter}print(4){Enter}print(5)");
+  expect(editor).toHaveValue("if True:\n    print(4)\n    print(5)");
+  await user.tab();
+  expect(screen.getByLabelText("Язык программирования")).toHaveFocus();
+});
