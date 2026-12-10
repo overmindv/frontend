@@ -380,11 +380,11 @@ export function CourseFormPage({ create = false }: { create?: boolean }) {
   const [programID, setProgramID] = useState("");
 
   useEffect(() => {
-    if (!item || programID) return;
+    if (!item) return;
     const nextProgramID = item.programId ?? "";
     setProgramID(nextProgramID);
     setUniversityID(universityIDForProgram(nextProgramID, programs.data?.programs ?? []));
-  }, [item, programID, programs.data?.programs]);
+  }, [item, programs.data?.programs]);
 
   const filteredPrograms = (programs.data?.programs ?? []).filter(
     (programItem) => !universityID || programItem.universityId === universityID,
@@ -545,14 +545,14 @@ export function TopicFormPage({ create = false }: { create?: boolean }) {
   const [parentTopicID, setParentTopicID] = useState("");
 
   useEffect(() => {
-    if (!item || courseID) return;
+    if (!item) return;
     const nextCourseID = item.courseId ?? "";
     const nextProgramID = programIDForCourse(nextCourseID, courses.data?.courses ?? []);
     setCourseID(nextCourseID);
     setProgramID(nextProgramID);
     setUniversityID(universityIDForProgram(nextProgramID, programs.data?.programs ?? []));
     setParentTopicID(item.parentTopicId ?? "");
-  }, [courseID, courses.data?.courses, item, programs.data?.programs]);
+  }, [courses.data?.courses, item, programs.data?.programs]);
 
   const filteredPrograms = (programs.data?.programs ?? []).filter(
     (programItem) => !universityID || programItem.universityId === universityID,
@@ -791,7 +791,8 @@ function RelationSelect({
           const nextQuery = event.target.value;
           setQuery(nextQuery);
           const match = items.find((item) => item.label === nextQuery);
-          if (match || nextQuery === "") setSelected(match?.id ?? "");
+          const nextID = match?.id ?? (nextQuery === "" ? "" : selectedID);
+          if (nextID !== selectedID) setSelected(nextID);
         }}
         placeholder={emptyLabel}
         value={query}
