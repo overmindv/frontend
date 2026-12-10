@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link } from "react-router-dom";
@@ -53,6 +54,7 @@ export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, sol
   const recovery = useSubmissionRecovery(scope);
   const { submission } = recovery;
   const fileInput = useRef<HTMLInputElement>(null);
+  const lineNumbers = useRef<HTMLPreElement>(null);
   const idempotencyKeys = useRef<Partial<Record<ITCodeRunMode, string>>>({});
   const inFlight = useRef(false);
   const [preparing, setPreparing] = useState(false);
@@ -98,10 +100,37 @@ export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, sol
     resetAttempt();
   };
 
-  // handleEditorChange обновляет черновик кода и сбрасывает прежний результат проверки.
-  const handleEditorChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    setDraftCode(event.target.value);
+  // Любое изменение черновика начинает новую попытку.
+  const updateDraft = (code: string) => {
+    setDraftCode(code);
     resetAttempt();
+  };
+
+  const handleEditorKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || event.nativeEvent.isComposing) return;
+
+    const editor = event.currentTarget;
+    const { selectionStart, selectionEnd, value } = editor;
+    if (selectionStart !== selectionEnd) return;
+
+    const before = value.slice(0, selectionStart);
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    const indent = line.match(/^[ \t]*/)?.[0] ?? "";
+    const isGo = language === "go";
+    const blockOpener = isGo ? "{" : ":";
+    const indentUnit = isGo ? "\t" : "    ";
+    const startsBlock = line.trimEnd().endsWith(blockOpener) && !line.trimStart().startsWith(isGo ? "//" : "#");
+    const nextIndent = startsBlock ? indent + indentUnit : indent;
+    if (nextIndent === "") return;
+
+    const insertion = "\n" + nextIndent;
+    event.preventDefault();
+    // Вставка командой браузера сохраняет Ctrl/Cmd+Z для переноса с отступом.
+    if (editor.ownerDocument.execCommand?.("insertText", false, insertion)) return;
+
+    editor.setRangeText(insertion, selectionStart, selectionEnd, "end");
+    updateDraft(editor.value);
   };
 
   // handleFileChange проверяет размер и расширение до отправки на backend.
@@ -316,7 +345,32 @@ export function ProgrammingTaskSolve({ task, isAuthenticated, userId = null, sol
             </button>
           </div>
 
-          <div className={`code-editor-stub${solveMode === "file" ? " code-editor-stub--file" : ""}`}><div className="code-editor-stub__bar"><span>{defaultFileNameFor(language)}</span><small>{solveMode === "editor" ? "Будет отправлено" : "Используется файл"}</small></div><div className="code-editor-stub__body"><span aria-hidden="true">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8<br />9<br />10</span><textarea disabled={busy} aria-label="Код решения" onChange={handleEditorChange} placeholder={language === "python" ? "# Напишите решение здесь\ndef solve():\n    pass" : "// Напишите решение здесь\npackage main\n\nfunc main() {}"} spellCheck={false} value={draftCode} /></div></div>
+          <div className={`code-editor-stub${solveMode === "file" ? " code-editor-stub--file" : ""}`}>
+            <div className="code-editor-stub__bar">
+              <span>{defaultFileNameFor(language)}</span>
+              <small>{solveMode === "editor" ? "Будет отправлено" : "Используется файл"}</small>
+            </div>
+            <div className="code-editor-stub__body">
+              <div className="code-editor-stub__lines" aria-hidden="true">
+                <pre ref={lineNumbers}>{draftCode.split("\n").map((_, index) => index + 1).join("\n")}</pre>
+              </div>
+              <textarea
+                disabled={busy}
+                aria-label="Код решения"
+                onChange={(event) => updateDraft(event.target.value)}
+                onKeyDown={handleEditorKeyDown}
+                onScroll={(event) => {
+                  if (lineNumbers.current) {
+                    lineNumbers.current.style.transform = `translateY(${-event.currentTarget.scrollTop}px)`;
+                  }
+                }}
+                placeholder={language === "python" ? "# Напишите решение здесь" : "// Напишите решение здесь"}
+                spellCheck={false}
+                wrap="off"
+                value={draftCode}
+              />
+            </div>
+          </div>
 
           <form className="code-upload-form" onSubmit={(event) => { event.preventDefault(); void handleSubmit("samples"); }}>
             <label className="field">
