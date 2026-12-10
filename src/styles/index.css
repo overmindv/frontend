@@ -620,6 +620,9 @@ figcaption, blockquote { margin: 0; }
 .catalog-heading a:hover { text-decoration: underline; }
 
 .catalog-list { display: grid; border-top: 1px solid var(--border); }
+.problem-list-source { overflow-wrap: anywhere; }
+.problem-list-members { display: grid; gap: 12px; padding-inline-start: 24px; }
+.problem-list-members li { overflow-wrap: anywhere; }
 .catalog-row {
   display: flex;
   justify-content: space-between;
@@ -1132,7 +1135,11 @@ figcaption, blockquote { margin: 0; }
 .editor-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 24px; }
 
 /* Сбор и проверка задач */
-.collected-page { display: grid; gap: 22px; }
+.collected-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.collected-page .entity-form { grid-template-columns: minmax(0, 1fr); }
+.collected-page .inline-form, .collected-page .catalog-row { flex-wrap: wrap; }
+.collected-page .field { min-width: 0; }
+.collected-page .catalog-row > * { min-width: 0; overflow-wrap: anywhere; }
 .entity-form { display: grid; gap: 18px; max-width: 760px; }
 .code-tests .code-test-case { border-bottom: 0; }
 

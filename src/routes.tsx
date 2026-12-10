@@ -12,6 +12,7 @@ import { AdminTaskFormPage, AdminTasksPage } from "./pages/admin/TasksAdminPages
 import { AdminUsersPage } from "./pages/admin/UsersPage";
 import { CandidateEditorPage, CollectedTasksPage } from "./pages/admin/CollectedTasksPage";
 import { CodeSubmissionDetailPage, SubmissionDetailPage, SubmissionHistoryPage, TaskSolvePage, TasksPage } from "./pages/tasks/TasksPages";
+import { ProblemListPage, ProblemListsPage } from "./pages/tasks/ProblemListsPage";
 import { HomePage } from "./pages/HomePage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { CatalogBrowsePage, CatalogDetailPage } from "./pages/CatalogBrowsePage";
@@ -57,6 +58,8 @@ export function AppRoutes() {
       <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
       <Route path="/register" element={<PublicOnlyRoute><RegisterPage /></PublicOnlyRoute>} />
       <Route path="/tasks" element={<TasksPage />} />
+      <Route path="/tasks/collections" element={<PrivateRoute><ProblemListsPage /></PrivateRoute>} />
+      <Route path="/tasks/collections/:id" element={<PrivateRoute><ProblemListPage /></PrivateRoute>} />
       <Route path="/tasks/:id" element={<TaskSolvePage />} />
       <Route path="/learning/goal/:goalId/plan" element={<PrivateRoute><Suspense fallback={<Spinner />}><LearnerStudyPlanPage /></Suspense></PrivateRoute>} />
       <Route path="/learning/goal/:goalId/diagnostic" element={<PrivateRoute><Suspense fallback={<Spinner />}><LearnerDiagnosticPage /></Suspense></PrivateRoute>} />

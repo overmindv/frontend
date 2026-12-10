@@ -7,6 +7,7 @@ import {
   COLLECTION_JOB_QUERY,
   COLLECTION_JOBS_QUERY,
   COLLECTION_SOURCES_QUERY,
+  PROBLEM_LIST_QUERY,
   PROBLEM_LISTS_QUERY,
   REJECT_TASK_CANDIDATE,
   START_COLLECTION,
@@ -24,19 +25,35 @@ import { Spinner } from "../../components/common/Spinner";
 import { useAuth } from "../../context/AuthContext";
 
 const pageSize = 20;
+const collectionStatuses = {
+  queued: "В очереди",
+  running: "Идёт сбор",
+  succeeded: "Завершён",
+  failed: "Не удалось собрать",
+  partial: "Собрано частично",
+  truncated: "Неполный импорт",
+};
+const memberStatuses = { draft: "Черновик", published: "Опубликована", archived: "В архиве" };
 
 // CollectedTasksPage объединяет ручной запуск, журнал job и очередь модерации.
 export function CollectedTasksPage() {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const selectedJobID = searchParams.get("job") ?? "";
-  const [listId, setListId] = useState(() => searchParams.get("list") ?? "");
-  const [offset, setOffset] = useState(0);
+  const listId = searchParams.get("list") ?? "";
+  const [candidatePage, setCandidatePage] = useState({ listId, offset: 0 });
+  const offset = candidatePage.listId === listId ? candidatePage.offset : 0;
+  const setOffset = (value: number) => setCandidatePage({ listId, offset: value });
   const [status, setStatus] = useState<TaskCandidateStatus | "">("pending");
   const [sourceId, setSourceId] = useState("");
   const sources = useQuery(COLLECTION_SOURCES_QUERY, { skip: !isAdmin });
   const lists = useQuery(PROBLEM_LISTS_QUERY, { variables: { pagination: { limit: 50, offset: 0 } }, skip: !isAdmin });
+  const selectedList = useQuery(PROBLEM_LIST_QUERY, {
+    variables: { id: listId },
+    skip: !isAdmin || !listId,
+    fetchPolicy: "cache-and-network",
+  });
   const candidates = useQuery(TASK_CANDIDATES_QUERY, {
     variables: { filter: { ...(status ? { status } : {}), ...(sourceId ? { sourceId } : {}), ...(listId ? { problemListId: listId } : {}) }, pagination: { limit: pageSize, offset } },
     skip: !isAdmin,
@@ -78,6 +95,14 @@ export function CollectedTasksPage() {
     if (jobID) navigate(`/admin/collected-tasks?job=${jobID}`);
   };
   const items = candidates.data?.taskCandidates.items ?? [];
+  const list = selectedList.data?.problemList;
+  const chooseList = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("list", value);
+    else next.delete("list");
+    setOffset(0);
+    setSearchParams(next);
+  };
 
   return <main className="page-shell catalog collected-page">
       <ExternalTaskSearch />
@@ -95,12 +120,36 @@ export function CollectedTasksPage() {
       </form>
     </section>
     {startState.loading && <aside className="parsing-toast" aria-live="polite"><Spinner label="Задачи отправляются на парсинг…" /></aside>}
-    <section className="panel"><h2>Последние запуски</h2>{jobs.error && <ErrorMessage message={getErrorMessage(jobs.error)} />}<div className="catalog-list">{jobs.data?.taskCollectionJobs.items.map((job) => <article className="catalog-row" key={job.id}><div><strong>{job.trigger === "manual" ? "Ручной сбор" : "Плановый сбор"}</strong><p>{formatDate(job.createdAt)} · {job.status}{job.requestedBy ? ` · инициатор ${job.requestedBy.slice(0, 8)}` : ""}</p></div><span>{job.importedTotal} новых · {job.duplicatesTotal} дублей · {job.errorCount} ошибок</span><Link className="text-link" to={`/admin/collected-tasks?job=${job.id}`}>Детали</Link></article>)}</div></section>
-    {selectedJobID && <section className="panel"><h2>Детали запуска</h2>{selectedJob.error && <ErrorMessage message={getErrorMessage(selectedJob.error)} />}{selectedJob.loading && !selectedJob.data ? <Spinner label="Загружаем источники…" /> : <div className="catalog-list">{selectedJob.data?.taskCollectionJob.sources?.map((source) => <article className="catalog-row" key={source.id}><div><strong>{source.sourceId}</strong><p>{source.url || source.kind} · {source.status}</p>{source.errorMessage && <p>{source.errorMessage}</p>}</div><span>{source.collectedTotal} собрано · {source.importedTotal} новых · {source.duplicatesTotal} дублей · {source.invalidTotal} невалидных</span></article>)}</div>}</section>}
-    {!listId && <section className="panel"><h2>Списки задач</h2>{lists.error && <ErrorMessage message={getErrorMessage(lists.error)} />}<div className="catalog-list">{lists.data?.problemLists.items.map((item: ProblemList) => <article className="catalog-row" key={item.id}><div><strong>{item.name}</strong><p>{item.sourceUrl}</p></div><span>{item.memberCount} задач · {item.pendingCandidates} ожидают</span><Link className="text-link" to={`/admin/collected-tasks?list=${item.id}`}>Кандидаты</Link></article>)}</div></section>}
-    {listId && <section className="panel"><div className="section-heading"><div><h2>Кандидаты списка</h2></div><Link className="button button--ghost" to="/admin/collected-tasks">← Все списки</Link></div><p className="field-hint">{lists.data?.problemLists.items.find((item: ProblemList) => item.id === listId)?.name ?? "Загрузка названия…"}</p></section>}
+    <section className="panel"><h2>Последние запуски</h2>{jobs.error && <ErrorMessage message={getErrorMessage(jobs.error)} />}<div className="catalog-list">{jobs.data?.taskCollectionJobs.items.map((job) => <article className="catalog-row" key={job.id}><div><strong>{job.trigger === "manual" ? "Ручной сбор" : "Плановый сбор"}</strong><p>{formatDate(job.createdAt)} · {collectionStatuses[job.status]}{job.requestedBy ? ` · инициатор ${job.requestedBy.slice(0, 8)}` : ""}</p></div><span>{job.importedTotal} новых · {job.duplicatesTotal} дублей · {job.errorCount} ошибок</span><Link className="text-link" to={`/admin/collected-tasks?job=${job.id}`}>Детали</Link></article>)}</div></section>
+    {selectedJobID && <section className="panel"><h2>Детали запуска</h2>{selectedJob.error && <ErrorMessage message={getErrorMessage(selectedJob.error)} />}{selectedJob.loading && !selectedJob.data ? <Spinner label="Загружаем источники…" /> : <div className="catalog-list">{selectedJob.data?.taskCollectionJob.sources?.map((source) => <article className="catalog-row" key={source.id}><div><strong>{source.sourceId}</strong><p>{source.url || source.kind} · {collectionStatuses[source.status]}</p></div><span>{source.collectedTotal} собрано · {source.importedTotal} новых · {source.duplicatesTotal} дублей · {source.invalidTotal} невалидных</span></article>)}</div>}</section>}
+    {!listId && <section className="panel"><h2>Списки задач</h2>{lists.error && <ErrorMessage message={getErrorMessage(lists.error)} />}<div className="catalog-list">{lists.data?.problemLists.items.map((item: ProblemList) => <article className="catalog-row" key={item.id}><div><strong>{item.name}</strong><p className="problem-list-source">{item.sourceUrl}</p>{item.truncated && <span className="status-tag">Неполный импорт</span>}</div><span>{item.memberCount} задач</span><Link className="text-link" to={`/admin/collected-tasks?list=${item.id}`} onClick={() => setOffset(0)}>Кандидаты</Link></article>)}</div></section>}
+    {listId && (
+      <section className="panel">
+        <div className="section-heading">
+          <h2>{list?.name ?? "Подборка"}</h2>
+          <Link className="button button--ghost" to="/admin/collected-tasks" onClick={() => setOffset(0)}>← Все списки</Link>
+        </div>
+        {selectedList.loading && !list && <Spinner label="Загружаем подборку…" />}
+        {selectedList.error && <ErrorMessage message={getErrorMessage(selectedList.error)} />}
+        {list && (
+          <>
+            <p className="problem-list-source">Источник: {list.sourceUrl || list.sourceId}</p>
+            <p>Ожидают модерации: {list.pendingCandidates}</p>
+            {list.truncated && <p className="status-tag">Неполный импорт</p>}
+            {list.members.length ? (
+              <ol aria-label="Задачи подборки" className="problem-list-members">
+                {list.members.map((member) => (
+                  <li key={member.taskId}>{member.title} · {memberStatuses[member.status]}</li>
+                ))}
+              </ol>
+            ) : <p>В подборке пока нет задач, прошедших модерацию.</p>}
+            <Link className="text-link" to={`/tasks/collections/${list.id}`}>Открыть опубликованные задачи</Link>
+          </>
+        )}
+      </section>
+    )}
     <section className="panel">
-      <div className="section-heading"><div><h2>Очередь модерации</h2></div><div className="inline-form"><label className="field"><span>Статус</span><select value={status} onChange={(event) => { setStatus(event.target.value as TaskCandidateStatus | ""); setOffset(0); }}><option value="">Все</option><option value="pending">Ожидают</option><option value="approved">Одобрены</option><option value="rejected">Отклонены</option></select></label><label className="field"><span>Источник</span><select value={sourceId} onChange={(event) => { setSourceId(event.target.value); setOffset(0); }}><option value="">Все</option><option value="codeforces">Codeforces</option><option value="leetcode">LeetCode</option><option value="coderun">CodeRun</option>{sources.data?.taskCollectionSources.telegramChannels.map((channel) => <option key={channel} value={`telegram:${channel}`}>@{channel}</option>)}</select></label><label className="field"><span>Список задач</span><select value={listId} onChange={(event) => { setListId(event.target.value); setOffset(0); }}><option value="">Все</option>{lists.data?.problemLists.items.map((item: ProblemList) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div></div>
+      <div className="section-heading"><div><h2>Очередь модерации</h2></div><div className="inline-form"><label className="field"><span>Статус</span><select value={status} onChange={(event) => { setStatus(event.target.value as TaskCandidateStatus | ""); setOffset(0); }}><option value="">Все</option><option value="pending">Ожидают</option><option value="approved">Одобрены</option><option value="rejected">Отклонены</option></select></label><label className="field"><span>Источник</span><select value={sourceId} onChange={(event) => { setSourceId(event.target.value); setOffset(0); }}><option value="">Все</option><option value="codeforces">Codeforces</option><option value="leetcode">LeetCode</option><option value="coderun">CodeRun</option>{sources.data?.taskCollectionSources.telegramChannels.map((channel) => <option key={channel} value={`telegram:${channel}`}>@{channel}</option>)}</select></label><label className="field"><span>Список задач</span><select value={listId} onChange={(event) => chooseList(event.target.value)}><option value="">Все</option>{lists.data?.problemLists.items.map((item: ProblemList) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div></div>
       {candidates.error && <ErrorMessage message={getErrorMessage(candidates.error)} />}
       {candidates.loading && !candidates.data ? <Spinner label="Загружаем кандидатов…" /> : <div className="catalog-list">{items.map((candidate) => <article className="catalog-row" key={candidate.id}><div><strong>{candidate.title}</strong><p>{candidate.sourceName || candidate.sourceId} · revision {candidate.revision}{candidate.problemListId ? ` · ${lists.data?.problemLists.items.find((item: ProblemList) => item.id === candidate.problemListId)?.name ?? "список задач"}` : ""}</p></div><span className="status-tag">{candidate.status}</span><Link className="button button--ghost" to={`/admin/collected-tasks/${candidate.id}`}>Открыть</Link></article>)}</div>}
       <nav className="pagination"><button className="button button--ghost" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - pageSize))}>← Назад</button><span>Страница {Math.floor(offset / pageSize) + 1}</span><button className="button button--ghost" disabled={items.length < pageSize} onClick={() => setOffset(offset + pageSize)}>Дальше →</button></nav>
