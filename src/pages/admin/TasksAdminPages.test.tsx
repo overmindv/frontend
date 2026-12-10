@@ -32,14 +32,15 @@ test('ошибка авторского списка отличается от �
 
 test('повторяющиеся варианты объясняются, форма сохраняется и отправляется только после исправления', async () => {
   const user = userEvent.setup();
-  const createResult = vi.fn(() => ({ data: { createITTask: { __typename: 'ITTask', id: 'created', status: 'draft', taskVersionId: 'v1', versionNumber: 1, topicId: null, title: 'Сумма', statement: 'Сколько будет 2 + 2?', taskType: 'single_choice', difficulty: 'easy', createdAt: '', updatedAt: '', options: [] } } }));
+  const createResult = vi.fn(() => ({ data: { createITTask: { __typename: 'ITTask', id: 'created', status: 'draft', taskVersionId: 'v1', versionNumber: 1, topicId: null, title: 'Сумма', statement: 'Сколько будет 2 + 2?', taskType: 'single_choice', difficulty: 'easy', estimatedMinutes: 10, createdAt: '', updatedAt: '', options: [] } } }));
   render(<MockedProvider addTypename={false} mocks={[meMock({ id: 'admin', isAdmin: true, isSuperuser: false }),
     { request: { query: IT_TASK_TOPICS_QUERY }, result: { data: { topics: [] } } },
-    { request: { query: CREATE_IT_TASK, variables: { input: { topicId: null, title: 'Сумма', statement: 'Сколько будет 2 + 2?', taskType: 'single_choice', difficulty: 'easy', options: [{ text: '4', isCorrect: true }, { text: '5', isCorrect: false }] } } }, result: createResult },
+    { request: { query: CREATE_IT_TASK, variables: { input: { topicId: null, title: 'Сумма', statement: 'Сколько будет 2 + 2?', taskType: 'single_choice', difficulty: 'easy', estimatedMinutes: 10, options: [{ text: '4', isCorrect: true }, { text: '5', isCorrect: false }] } } }, result: createResult },
   ]}><MemoryRouter initialEntries={['/admin/tasks/new']}><AuthProvider><Routes><Route path='/admin/tasks/new' element={<AdminTaskFormPage create />} /><Route path='/admin/tasks/created' element={<h1>Сохранённый черновик</h1>} /></Routes></AuthProvider></MemoryRouter></MockedProvider>);
   await screen.findByRole('button', { name: 'Создать черновик' });
   await user.type(screen.getByLabelText('Название'), 'Сумма');
   await user.type(screen.getByLabelText('Условие'), 'Сколько будет 2 + 2?');
+  await user.type(screen.getByRole('spinbutton', { name: /Примерное время решения/ }), '10');
   await user.type(screen.getByLabelText('Вариант 1'), '4');
   await user.type(screen.getByLabelText('Вариант 2'), '4');
   await user.click(screen.getByRole('button', { name: 'Создать черновик' }));

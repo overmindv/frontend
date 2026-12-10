@@ -188,6 +188,7 @@ export type ItTaskFilter = {
 export type ItTaskInput = {
   constraints?: Array<string> | null | undefined;
   difficulty?: ItTaskDifficulty | null | undefined;
+  estimatedMinutes?: number | null | undefined;
   examples?: Array<ItTaskExampleInput> | null | undefined;
   options: Array<ItTaskOptionInput>;
   statement: string;
@@ -1539,7 +1540,7 @@ export type AdminItTaskQueryVariables = Exact<{
 }>;
 
 
-export type AdminItTaskQuery = { adminITTask: { id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
+export type AdminItTaskQuery = { adminITTask: { estimatedMinutes: number | null, id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
 
 export type ItSubmissionQueryVariables = Exact<{
   id: string;
@@ -1576,7 +1577,7 @@ export type CreateItTaskMutationVariables = Exact<{
 }>;
 
 
-export type CreateItTaskMutation = { createITTask: { id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
+export type CreateItTaskMutation = { createITTask: { estimatedMinutes: number | null, id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
 
 export type UpdateItTaskMutationVariables = Exact<{
   id: string;
@@ -1584,7 +1585,7 @@ export type UpdateItTaskMutationVariables = Exact<{
 }>;
 
 
-export type UpdateItTaskMutation = { updateITTask: { id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
+export type UpdateItTaskMutation = { updateITTask: { estimatedMinutes: number | null, id: string, status: ItTaskStatus, taskVersionId: string, versionNumber: number, topicId: string | null, title: string, statement: string, taskType: ItTaskType, difficulty: ItTaskDifficulty, createdAt: string, updatedAt: string, tags: Array<string>, constraints: Array<string>, options: Array<{ id: string, text: string, position: number, isCorrect: boolean | null }>, examples: Array<{ input: string, output: string, explanation: string }>, source: { sourceId: string, sourceName: string, sourceUrl: string, publishedAt: string | null } | null } };
 
 export type ChangeItTaskStatusMutationVariables = Exact<{
   id: string;
