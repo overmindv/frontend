@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import { meMock } from "../../test/authMocks";
 import {
   IT_CODE_SUBMISSION_QUERY,
+  IT_CODE_SUBMISSION_SOURCE_QUERY,
   IT_TASK_QUERY,
   IT_TASK_TOPICS_QUERY,
   IT_TASKS_QUERY,
@@ -289,8 +290,10 @@ test("карточка задачи целиком ведёт на страни�
 });
 
 // TestCodeSubmissionDetail показывает сохранённый результат программной попытки.
-test("страница результата кодового решения показывает сохранённый вывод и подробности теста", async () => {
+test.each([true, false])("страница результата показывает код только владельцу (%s)", async (owner) => {
   const user = userEvent.setup();
+  const source = "\nif True:\n    print(4)\n";
+  const sourceResult = vi.fn(() => ({ data: { itCodeSubmissionSource: source } }));
   const programmingTask = {
     ...task,
     id: "programming-id",
@@ -308,7 +311,7 @@ test("страница результата кодового решения по
   render(
     <MockedProvider
       mocks={[
-        meMock(),
+        meMock(owner ? undefined : { id: "another-admin", isAdmin: true, isSuperuser: false }),
         {
           request: { query: IT_CODE_SUBMISSION_QUERY, variables: { id: "code-submission-id" } },
           result: {
@@ -348,6 +351,10 @@ test("страница результата кодового решения по
           },
         },
         {
+          request: { query: IT_CODE_SUBMISSION_SOURCE_QUERY, variables: { id: "code-submission-id" } },
+          result: sourceResult,
+        },
+        {
           request: { query: IT_TASK_QUERY, variables: { id: "programming-id" } },
           result: { data: { itTask: programmingTask } },
         },
@@ -364,7 +371,13 @@ test("страница результата кодового решения по
   );
 
   expect(await screen.findByRole("heading", { name: "Примеры пройдены" })).toBeInTheDocument();
-  // sourceCode is submission input only; the saved result exposes execution output.
+  if (owner) {
+    await user.click(await screen.findByRole("button", { name: "Скопировать код" }));
+    expect(await navigator.clipboard.readText()).toBe(source);
+  } else {
+    expect(screen.queryByRole("button", { name: "Скопировать код" })).not.toBeInTheDocument();
+    expect(sourceResult).not.toHaveBeenCalled();
+  }
   expect(screen.getByText("4", { selector: "pre" })).toBeInTheDocument();
   expect(screen.getByText("solution.py")).toBeInTheDocument();
   expect(screen.getByText("Python")).toBeInTheDocument();

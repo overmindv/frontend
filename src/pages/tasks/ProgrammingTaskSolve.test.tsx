@@ -384,4 +384,6 @@ test("редактор продолжает отступ и оставляет T
   expect(editor).toHaveValue("if True:\n    print(4)\n    print(5)");
   await user.tab();
   expect(screen.getByLabelText("Язык программирования")).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Скопировать код" }));
+  expect(await navigator.clipboard.readText()).toBe("if True:\n    print(4)\n    print(5)");
 });

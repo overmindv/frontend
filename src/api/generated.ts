@@ -1557,6 +1557,13 @@ export type MyItSubmissionsQueryVariables = Exact<{
 
 export type MyItSubmissionsQuery = { myITSubmissions: { limit: number, offset: number, items: Array<{ id: string, userId: string, taskId: string, taskVersionId: string, taskTitle: string, taskVersionNumber: number, selectedOptionIds: Array<string>, correctOptionIds: Array<string>, correct: boolean, verdict: ItSubmissionVerdict, taskUpdated: boolean, latestTaskVersionId: string, latestVersionNumber: number, createdAt: string }> } };
 
+export type ItCodeSubmissionSourceQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ItCodeSubmissionSourceQuery = { itCodeSubmissionSource: string };
+
 export type ItCodeSubmissionQueryVariables = Exact<{
   id: string;
 }>;
