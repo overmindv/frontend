@@ -402,6 +402,10 @@ figcaption, blockquote { margin: 0; }
 .form-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form--wide { max-width: none; }
 
+.login-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.login-password .field input, .login-password__toggle { min-height: 44px; }
+.login-password__toggle { width: 44px; }
+
 .field { display: grid; gap: 6px; }
 .field--full { grid-column: 1 / -1; }
 .field > span, .filter-select > span {

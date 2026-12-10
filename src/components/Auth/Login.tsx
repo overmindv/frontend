@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "@apollo/client";
+import { Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LOGIN_MUTATION } from "../../api/mutations";
 import { getErrorMessage } from "../../api/errors";
@@ -15,6 +16,8 @@ export function Login() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const passwordId = useId();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [login, { loading }] = useMutation(LOGIN_MUTATION);
 
@@ -55,18 +58,30 @@ export function Login() {
         />
       </label>
 
-      <label className="field">
-        <span>Пароль</span>
-        <input
-          autoComplete="current-password"
-          minLength={8}
-          name="password"
-          onChange={(event) => setPassword(event.target.value)}
-          required
-          type="password"
-          value={password}
-        />
-      </label>
+      <div className="login-password">
+        <label className="field" htmlFor={passwordId}>
+          <span>Пароль</span>
+          <input
+            autoComplete="current-password"
+            id={passwordId}
+            minLength={8}
+            name="password"
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            type={passwordVisible ? "text" : "password"}
+            value={password}
+          />
+        </label>
+        <button
+          aria-controls={passwordId}
+          aria-label={passwordVisible ? "Скрыть пароль" : "Показать пароль"}
+          className="icon-button login-password__toggle"
+          onClick={() => setPasswordVisible((visible) => !visible)}
+          type="button"
+        >
+          {passwordVisible ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+        </button>
+      </div>
 
       <button className="button button--primary" disabled={loading} type="submit">
         {loading ? <Spinner label="Входим…" /> : "Войти"}

@@ -128,3 +128,21 @@ test("после входа возвращает к публичному пла�
   // Токен недоступен JS: в localStorage ничего не сохраняется.
   expect(localStorage.getItem("ovm_session")).toBeNull();
 });
+
+test("показывает пароль по запросу и снова скрывает его без отправки формы", async () => {
+  const user = userEvent.setup();
+  renderLogin([meMock(null)]);
+
+  const password = await screen.findByLabelText("Пароль", { exact: true });
+  await user.type(password, loginVariables.input.password);
+  expect(password).toHaveAttribute("type", "password");
+
+  await user.click(screen.getByRole("button", { name: "Показать пароль" }));
+  expect(password).toHaveAttribute("type", "text");
+  expect(password).toHaveValue(loginVariables.input.password);
+
+  await user.click(screen.getByRole("button", { name: "Скрыть пароль" }));
+  expect(password).toHaveAttribute("type", "password");
+  expect(password).toHaveValue(loginVariables.input.password);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
