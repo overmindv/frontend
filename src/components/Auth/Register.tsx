@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation } from "@apollo/client";
 import { Link, useNavigate } from "react-router-dom";
 import { REGISTER_MUTATION } from "../../api/mutations";
@@ -11,6 +11,7 @@ import { Spinner } from "../common/Spinner";
 const initialForm = {
   email: "",
   password: "",
+  passwordConfirmation: "",
   firstName: "",
   lastName: "",
   username: "",
@@ -35,9 +36,14 @@ export function Register() {
   const { signIn } = useAuth();
   const passwordHintId = useId();
   const passwordLabelId = useId();
+  const confirmationLabelId = useId();
+  const confirmationErrorId = useId();
+  const confirmationInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState(initialForm);
+  const [checkConfirmation, setCheckConfirmation] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [register, { loading }] = useMutation(REGISTER_MUTATION);
+  const confirmationMismatch = checkConfirmation && form.password !== form.passwordConfirmation;
 
   const updateField = (field: keyof typeof initialForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -46,6 +52,11 @@ export function Register() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
+    if (form.password !== form.passwordConfirmation) {
+      setCheckConfirmation(true);
+      confirmationInput.current?.focus();
+      return;
+    }
     const input: RegisterInput = {
       email: form.email.trim(),
       password: form.password,
@@ -94,6 +105,22 @@ export function Register() {
           <small aria-live="polite" id={passwordHintId}>
             Минимум 8 символов.{form.password && ` Сложность пароля: ${passwordComplexity(form.password)}.`}
           </small>
+        </label>
+        <label className="field field--full">
+          <span id={confirmationLabelId}>Повторите пароль</span>
+          <input
+            aria-describedby={confirmationMismatch ? confirmationErrorId : undefined}
+            aria-invalid={confirmationMismatch || undefined}
+            aria-labelledby={confirmationLabelId}
+            autoComplete="new-password"
+            name="passwordConfirmation"
+            onChange={(event) => updateField("passwordConfirmation", event.target.value)}
+            ref={confirmationInput}
+            required
+            type="password"
+            value={form.passwordConfirmation}
+          />
+          {confirmationMismatch && <span id={confirmationErrorId} role="alert">Пароли не совпадают.</span>}
         </label>
         <label className="field">
           <span>Имя</span>
