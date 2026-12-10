@@ -2,10 +2,10 @@ import { MockedProvider } from "@apollo/client/testing";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { CREATE_TOPIC, PROGRAM_QUERY, TOPICS_QUERY, UNIVERSITIES_QUERY, type Topic } from "../../api/catalog";
+import { COURSES_QUERY, CREATE_TOPIC, PROGRAM_QUERY, PROGRAMS_QUERY, TOPIC_QUERY, TOPICS_QUERY, UNIVERSITIES_QUERY, type Topic } from "../../api/catalog";
 import { AuthProvider } from "../../context/AuthContext";
 import { meMock } from "../../test/authMocks";
-import { ProgramFormPage, TopicsPage } from "./CatalogPages";
+import { ProgramFormPage, TopicFormPage, TopicsPage } from "./CatalogPages";
 
 test.each([
   ["/admin/catalog/topics", null],
@@ -95,4 +95,49 @@ test("несовпадающий поиск университета не сни
   await user.clear(input);
   expect(input).toBeValid();
   expect(input.closest("label")?.querySelector('input[name="universityId"]')).toHaveValue("");
+});
+
+test("правка названия курса не меняет родительскую тему, явная очистка снимает обе связи", async () => {
+  const user = userEvent.setup();
+  const course = {
+    __typename: "Course", id: "course", name: "Алгоритмы", slug: "algorithms", programId: null,
+    description: "", semester: null, yearNumber: null, status: "active", createdAt: "", updatedAt: "",
+  };
+  const parent = {
+    __typename: "Topic", id: "parent", courseId: course.id, parentTopicId: null, title: "Введение",
+    slug: "intro", description: "", orderIndex: 0, difficulty: "basic", status: "active", createdAt: "", updatedAt: "",
+  };
+  const child = { ...parent, id: "child", title: "Практика", slug: "practice", parentTopicId: parent.id };
+
+  render(
+    <MockedProvider mocks={[
+      meMock({ id: "admin", isAdmin: true, isSuperuser: false }),
+      { request: { query: TOPIC_QUERY, variables: { id: child.id } }, result: { data: { topic: child, topicPrerequisites: [] } } },
+      { request: { query: UNIVERSITIES_QUERY, variables: { search: "" } }, result: { data: { universities: [] } } },
+      { request: { query: PROGRAMS_QUERY, variables: { parentId: null, search: "" } }, result: { data: { programs: [] } } },
+      { request: { query: COURSES_QUERY, variables: { parentId: null, search: "" } }, result: { data: { courses: [course] } } },
+      { request: { query: TOPICS_QUERY, variables: { parentId: null, search: "" } }, result: { data: { topics: [parent, child], topicTree: [] } } },
+    ]}>
+      <MemoryRouter initialEntries={["/admin/catalog/topics/child"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/admin/catalog/topics/:id" element={<TopicFormPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </MockedProvider>,
+  );
+
+  const courseInput = await screen.findByPlaceholderText("Без курса");
+  const parentInput = screen.getByPlaceholderText("Без родительской темы");
+  expect(parentInput).toHaveValue(parent.title);
+  await user.type(courseInput, "!");
+  expect(courseInput).toBeInvalid();
+  await user.type(courseInput, "{backspace}");
+  expect(courseInput).toBeValid();
+  expect(parentInput).toHaveValue(parent.title);
+
+  await user.clear(courseInput);
+  expect(courseInput).toHaveValue("");
+  expect(parentInput).toHaveValue("");
 });
