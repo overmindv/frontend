@@ -14,7 +14,7 @@ test("главная предлагает практику и обычный с�
   expect(screen.getByRole("link", { name: "Читать материалы" })).toHaveAttribute("href", "/materials");
   expect(screen.getByRole("link", { name: "Решать задачи" })).toHaveAttribute("href", "/tasks");
   expect(screen.getByRole("link", { name: "Практика по темам" })).toHaveAttribute("href", "/practice");
-  expect(screen.getByRole("link", { name: /Университеты/ })).toHaveAttribute("href", "/universities");
+  expect(screen.getByRole("heading", { name: "Задачи" })).toBeInTheDocument();
 });
 
 

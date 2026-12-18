@@ -11,6 +11,7 @@ import {
 import { ErrorMessage } from "../../components/common/ErrorMessage";
 import { Spinner } from "../../components/common/Spinner";
 import { LearningPlanActions, StudyStepProgress } from "./LearningPlanActions";
+import { StudyPlanWebSearch } from "./StudyPlanWebSearch";
 
 type Plan = LearningPlanViewFragment;
 type Step = Plan["weeks"][number]["items"][number];
@@ -220,7 +221,10 @@ function PlanSchedule({ goalId, plan, refresh }: { goalId: string; plan: Plan; r
       {week.items.length ? <ol>{week.items.map(stepView)}</ol> : <p>На эту неделю занятий нет.</p>}
     </section>}
     {moreThanWeek && <section aria-label="Следующий шаг"><ol>{stepView(next)}</ol></section>}
-    {limits.length > 0 && <section aria-label="Ограничения плана"><ul>{limits.map((limit) => <li key={limit}>{limit}</li>)}</ul></section>}
+    {limits.length > 0 && <section aria-label="Ограничения плана">
+      <ul>{limits.map((limit) => <li key={limit}>{limit}</li>)}</ul>
+      <StudyPlanWebSearch outcomes={plan.unmetOutcomes} />
+    </section>}
     {explanation.error && <p>Объяснения к занятиям пока недоступны.</p>}
     <LearningPlanActions goalId={goalId} plan={plan} next={canOpenNext ? next : undefined} refresh={refresh} />
   </>;

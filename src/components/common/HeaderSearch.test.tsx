@@ -1,12 +1,17 @@
 import { MockedProvider } from "@apollo/client/testing";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SEARCH_QUERY } from "../../api/search";
 import { Header } from "./Header";
 
-vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ isAuthenticated: false, isAdmin: false, logout: vi.fn() }),
-}));
+const auth = vi.hoisted(() => ({ isAuthenticated: false, isAdmin: false, logout: vi.fn() }));
+
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => auth }));
+
+afterEach(() => {
+  auth.isAuthenticated = false;
+  auth.isAdmin = false;
+});
 vi.mock("../../context/ThemeContext", () => ({
   useTheme: () => ({ preference: "light", resolvedTheme: "light", cycleTheme: vi.fn() }),
 }));
@@ -33,7 +38,7 @@ test("скрывает подсказки предыдущего запроса 
     </MockedProvider>,
   );
   const input = screen.getByRole("textbox", { name: "Глобальный поиск" });
-  expect(input).toHaveAttribute("placeholder", "Поиск по каталогу, задачам и материалам");
+  expect(input).toHaveAttribute("placeholder", "Поиск");
   fireEvent.change(input, { target: { value: "вшэ" } });
   expect(await screen.findByText("НИУ ВШЭ", {}, { timeout: 1500 })).toBeInTheDocument();
 
@@ -57,4 +62,23 @@ test("отличает ошибку поиска от успешного пус�
 
   expect(await screen.findByText("Не удалось выполнить поиск. Попробуйте ещё раз.", {}, { timeout: 1500 })).toBeInTheDocument();
   expect(screen.queryByText(/Нет совпадений/)).not.toBeInTheDocument();
+});
+
+test("показывает один вход и закрывает мобильную навигацию по Escape", async () => {
+  render(<MockedProvider><MemoryRouter><Header /></MemoryRouter></MockedProvider>);
+  expect(screen.getAllByRole("link", { name: "Войти" })).toHaveLength(1);
+  const toggle = screen.getByRole("button", { name: "Открыть меню" });
+  fireEvent.click(toggle);
+  const close = screen.getByRole("button", { name: "Закрыть меню" });
+  await waitFor(() => expect(close).toHaveFocus());
+  fireEvent.keyDown(close, { key: "Escape" });
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test("создание задачи доступно администратору прямо из боковой панели", () => {
+  auth.isAuthenticated = true;
+  auth.isAdmin = true;
+  render(<MockedProvider><MemoryRouter><Header /></MemoryRouter></MockedProvider>);
+  expect(screen.getByRole("link", { name: "Создать задачу" })).toHaveAttribute("href", "/admin/tasks/new");
 });

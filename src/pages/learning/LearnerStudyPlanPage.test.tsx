@@ -1,10 +1,11 @@
 import { GraphQLError } from "graphql";
-import { MockedProvider, type MockedResponse } from "@apollo/client/testing";
+import { ApolloLink } from "@apollo/client";
+import { MockLink, MockedProvider, type MockedResponse } from "@apollo/client/testing";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import {
   LEARNING_PLAN_CONTEXT_QUERY, CURRENT_LEARNING_PLAN_QUERY, GENERATE_LEARNING_PLAN_MUTATION,
-  LEARNING_PLAN_EXPLANATION_QUERY, LEARNING_PLAN_MATERIAL_QUERY,
+  LEARNING_PLAN_EXPLANATION_QUERY, LEARNING_PLAN_MATERIAL_QUERY, LEARNING_PLAN_SEARCH_TOPIC_QUERY,
 } from "../../api/learnerStudyPlan";
 import { LearnerStudyPlanPage } from "./LearnerStudyPlanPage";
 
@@ -17,8 +18,10 @@ const context = {
   } },
 };
 
-function openPlan(mocks: MockedResponse[]) {
-  render(<MockedProvider mocks={[context, ...mocks]} addTypename={false}>
+function openPlan(mocks: MockedResponse[], observer?: ApolloLink) {
+  const mockLink = new MockLink([context, ...mocks], false);
+  const link = observer ? observer.concat(mockLink) : mockLink;
+  render(<MockedProvider link={link} addTypename={false}>
     <MemoryRouter initialEntries={["/learning/goal/goal/plan"]}>
       <Routes><Route path="/learning/goal/:goalId/plan" element={<LearnerStudyPlanPage />} /></Routes>
     </MemoryRouter>
@@ -97,4 +100,60 @@ it("даёт открыть следующий шаг с клавиатуры т
   expect(link).toHaveFocus();
   expect(link).toHaveAttribute("href", "/materials/article?planGoal=goal&planVersion=3&planStep=1&planRevision=revision");
   expect(screen.getByText("Для части тем пока нет подходящих материалов или задач.")).toBeVisible();
+});
+
+it.each([
+  { name: "активная тема без теории", stage: "theory", status: "active", error: false, link: true },
+  { name: "скрытая тема без теории", stage: "theory", status: "hidden", error: false, link: false },
+  { name: "ошибка каталога", stage: "theory", status: "active", error: true, link: false },
+  { name: "не хватает только практики", stage: "practice", status: "active", error: false, link: false },
+])("предлагает внешний поиск по публичной теме — $name", async ({ stage, status, error, link }) => {
+  const title = "Графы & обход";
+  const topic = { title, status };
+  const lookup = vi.fn(() => error
+    ? { errors: [new GraphQLError("Topic unavailable")] }
+    : { data: { topic } });
+  const gap = { topicId: "graphs", stage, reason: "missing_resource" };
+  const lookupContext = vi.fn();
+  const observer = new ApolloLink((operation, forward) => {
+    if (operation.operationName === "LearningPlanSearchTopic") lookupContext(operation.getContext());
+    return forward(operation);
+  });
+  openPlan([
+    { request: { query: CURRENT_LEARNING_PLAN_QUERY, variables: { goalId } }, result: { data: {
+      currentLearningPlan: {
+        version: 1, timezone: "UTC", weeklyMinutes: 45, stale: false, blockedReason: null, freshness: { status: "fresh" },
+        nextStep: null, goalDemonstrated: false, weeks: [], unmetOutcomes: [gap, gap],
+      },
+    } } },
+    { request: { query: LEARNING_PLAN_EXPLANATION_QUERY, variables: { goalId, planVersion: 1 } }, result: {
+      data: { learningPlanExplanation: { steps: [] } },
+    } },
+    { request: { query: LEARNING_PLAN_SEARCH_TOPIC_QUERY, variables: { id: "graphs" } }, result: lookup },
+  ], observer);
+  expect(await screen.findByText("В плане пока нет занятий.")).toBeVisible();
+  expect(lookup).not.toHaveBeenCalled();
+  if (stage === "practice") {
+    expect(screen.queryByRole("button", { name: "Найти теорию в интернете" })).toBeNull();
+    return;
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Найти теорию в интернете" }));
+  if (link) {
+    const external = await screen.findByRole("link", { name: title });
+    expect(screen.getAllByRole("link", { name: title })).toHaveLength(1);
+    const url = new URL(external.getAttribute("href")!);
+    expect(url.origin).toBe("https://duckduckgo.com");
+    expect([...url.searchParams]).toEqual([["q", title + " учебник"]]);
+    expect(external).toHaveAttribute("rel", "noopener noreferrer");
+  } else {
+    expect(await screen.findByText("Поиск по этой теме сейчас недоступен.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: title })).toBeNull();
+  }
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(lookupContext).toHaveBeenCalledWith(expect.objectContaining({
+    credentials: "omit",
+    queryDeduplication: false,
+    optionalSession: true,
+  }));
+  expect(screen.getByText("В плане пока нет занятий.")).toBeVisible();
 });

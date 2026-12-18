@@ -1033,6 +1033,13 @@ export type LearningPlanMaterialQueryVariables = Exact<{
 
 export type LearningPlanMaterialQuery = { publishedMaterial: { title: string, publishedRevisionId: string | null } | null };
 
+export type LearningPlanSearchTopicQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type LearningPlanSearchTopicQuery = { topic: { title: string, status: CatalogStatus } };
+
 export type RecordPlanFeedbackMutationVariables = Exact<{
   goalId: string;
   input: LearnerStudyPlanFeedbackInput;

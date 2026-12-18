@@ -51,6 +51,12 @@ export const LEARNING_PLAN_MATERIAL_QUERY: TypedDocumentNode<Schema.LearningPlan
   }
 `;
 
+export const LEARNING_PLAN_SEARCH_TOPIC_QUERY: TypedDocumentNode<Schema.LearningPlanSearchTopicQuery, Schema.LearningPlanSearchTopicQueryVariables> = gql`
+  query LearningPlanSearchTopic($id: ID!) {
+    topic(id: $id) { title status }
+  }
+`;
+
 export function learnerStudyPlanPath(goalId: string): string {
   return `/learning/goal/${encodeURIComponent(goalId)}/plan`;
 }

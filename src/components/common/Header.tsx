@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@apollo/client";
-import { Bell, CircleUserRound, LogIn, Menu, Moon, Settings, Sun, X } from "lucide-react";
+import { Bell, BookOpen, CircleUserRound, ClipboardList, Code2, History, LogIn, Menu, Moon, Plus, Settings, Sun, X } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { SEARCH_QUERY, SEARCH_KINDS, kindDescription, kindHref, kindTitle, totalResults, type Searchable } from "../../api/search";
 
 const primaryLinks = [
-  ["/tasks", "Задачи"],
-  ["/materials", "Материалы"],
-  ["/practice", "Практика"],
+  ["/tasks", "Задачи", Code2],
+  ["/materials", "Материалы", BookOpen],
+  ["/practice", "Практика", ClipboardList],
 ] as const;
 
 const catalogLinks = [
@@ -29,11 +29,13 @@ export function Header() {
   const { isAuthenticated, isAdmin, logout } = useAuth();
   const { preference, resolvedTheme, cycleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const mobileClose = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const location = useLocation();
-  const isAuthPage = location.pathname === "/login" || location.pathname === "/register";
+  const isAuthPage = ["/login", "/register", "/account/recovery"].includes(location.pathname);
 
   // Закрываем все меню и сбрасываем поиск при смене маршрута: попапы не должны
   // переживать навигацию (клик по ссылке меню, back/forward, Enter в поиске,
@@ -76,21 +78,51 @@ export function Header() {
     if (query.trim()) navigate(`/search?q=${encodeURIComponent(query.trim())}`);
   };
 
-  const closeMobile = () => setMobileOpen(false);
+  useEffect(() => {
+    if (mobileOpen) mobileClose.current?.focus();
+  }, [mobileOpen]);
+
+  const closeMobile = () => {
+    if (!mobileOpen) return;
+    setMobileOpen(false);
+    mobileToggle.current?.focus();
+  };
 
   return <>
     {!isAuthPage && (
-      <aside className={`app-sidebar${mobileOpen ? " is-open" : ""}`} id="app-sidebar">
-        <Link className="brand" to="/" aria-label="Overmindv — главная">
-          <span className="brand__mark">О</span>
-          <span className="brand__text"><strong>Overmindv</strong><small>учебная платформа</small></span>
-        </Link>
+      <aside
+        className={`app-sidebar${mobileOpen ? " is-open" : ""}`}
+        id="app-sidebar"
+        onKeyDown={(event) => {
+          if (!mobileOpen) return;
+          if (event.key === "Escape") closeMobile();
+          if (event.key !== "Tab") return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href], button, summary"))
+            .filter((element) => element.getClientRects().length > 0);
+          const first = controls[0];
+          const last = controls.at(-1);
+          if (event.shiftKey && event.target === first) {
+            event.preventDefault();
+            last?.focus();
+          } else if (!event.shiftKey && event.target === last) {
+            event.preventDefault();
+            first?.focus();
+          }
+        }}
+      >
+        <div className="sidebar-heading">
+          <Link className="brand" to="/" aria-label="Overmindv — главная" onClick={closeMobile}>
+            <span className="brand__mark" aria-hidden="true">О</span>
+            <strong>Overmindv</strong>
+          </Link>
+          {mobileOpen && <button className="header-icon mobile-menu-button" ref={mobileClose} onClick={closeMobile} aria-label="Закрыть меню" type="button"><X size={19} /></button>}
+        </div>
 
         <nav className="sidebar-nav" aria-label="Основная навигация">
-          {primaryLinks.map(([to, label]) => (
-            <NavLink key={to} to={to} onClick={closeMobile}>{label}</NavLink>
+          {primaryLinks.map(([to, label, Icon]) => (
+            <NavLink key={to} to={to} onClick={closeMobile}><Icon size={17} aria-hidden="true" />{label}</NavLink>
           ))}
-          {isAuthenticated && <NavLink to="/history" onClick={closeMobile}>История решений</NavLink>}
+          {isAuthenticated && <NavLink to="/history" onClick={closeMobile}><History size={17} aria-hidden="true" />История решений</NavLink>}
         </nav>
 
         <details className="sidebar-section" key={`catalog-${location.pathname}`} open={catalogLinks.some(([path]) => location.pathname.startsWith(path)) || undefined}>
@@ -101,30 +133,30 @@ export function Header() {
         </details>
 
         {isAdmin && (
-          <details className="sidebar-section" key={`admin-${location.pathname}`} open={location.pathname.startsWith("/admin") || undefined}>
-            <summary>Администрирование</summary>
-            <nav className="sidebar-nav" aria-label="Администрирование">
-            <Link to="/admin/catalog/universities" onClick={closeMobile}>Каталог</Link>
-            <Link to="/admin/tasks/new" onClick={closeMobile}>Создать задачу</Link>
-            <Link to="/admin/collected-tasks" onClick={closeMobile}>Сбор и проверка</Link>
-            <Link to="/admin/users" onClick={closeMobile}>Пользователи</Link>
-            <Link to="/notifications" onClick={closeMobile}>Уведомления</Link>
-            </nav>
-          </details>
+          <>
+            <details className="sidebar-section" key={`admin-${location.pathname}`} open={location.pathname.startsWith("/admin") || undefined}>
+              <summary>Администрирование</summary>
+              <nav className="sidebar-nav" aria-label="Администрирование">
+                <Link className={location.pathname.startsWith("/admin/catalog/") ? "active" : undefined} to="/admin/catalog/universities" onClick={closeMobile}>Каталог</Link>
+                <NavLink to="/admin/collected-tasks" onClick={closeMobile}>Сбор и проверка</NavLink>
+                <NavLink to="/admin/users" onClick={closeMobile}>Пользователи</NavLink>
+                <NavLink className="sidebar-notifications" to="/notifications" onClick={closeMobile}>Уведомления</NavLink>
+              </nav>
+            </details>
+            <div className="sidebar__footer">
+              <Link className="button button--ghost button--full" to="/admin/tasks/new" onClick={closeMobile}><Plus size={16} aria-hidden="true" />Создать задачу</Link>
+            </div>
+          </>
         )}
-
-        <div className="sidebar__footer">
-          {!isAuthenticated && <Link className="button button--primary button--full" to="/login" onClick={closeMobile}>Войти</Link>}
-        </div>
       </aside>
     )}
 
-    {mobileOpen && !isAuthPage && <button className="sidebar-backdrop" aria-label="Закрыть меню" onClick={closeMobile} type="button" />}
+    {mobileOpen && !isAuthPage && <button className="sidebar-backdrop" aria-hidden="true" tabIndex={-1} onClick={closeMobile} type="button" />}
 
     <header className="app-topbar">
       {!isAuthPage && (
-        <button className="header-icon mobile-menu-button" onClick={() => setMobileOpen((value) => !value)} aria-expanded={mobileOpen} aria-label="Открыть меню" type="button">
-          {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+        <button className="header-icon mobile-menu-button" ref={mobileToggle} onClick={() => setMobileOpen(true)} aria-controls="app-sidebar" aria-expanded={mobileOpen} aria-label="Открыть меню" type="button">
+          <Menu size={19} />
         </button>
       )}
 
@@ -132,7 +164,7 @@ export function Header() {
 
       <form className="global-search" onSubmit={submitSearch} role="search">
         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input aria-label="Глобальный поиск" onChange={(event) => setQuery(event.target.value)} placeholder="Поиск по каталогу, задачам и материалам" value={query} />
+        <input aria-label="Глобальный поиск" onChange={(event) => setQuery(event.target.value)} placeholder="Поиск" value={query} />
         {query.trim() && (
           <div className="global-search__suggestions" aria-label="Варианты поиска">
             {!currentResultsReady
@@ -163,7 +195,7 @@ export function Header() {
         </button>
         {isAuthenticated ? (
           <div className="header-menu">
-            <button className="header-icon" onClick={() => setProfileOpen((value) => !value)} aria-label="Меню профиля" type="button">
+            <button className="header-icon" onClick={() => setProfileOpen((value) => !value)} aria-label="Меню профиля" aria-expanded={profileOpen} type="button">
               <CircleUserRound size={19} />
             </button>
             {profileOpen && (
